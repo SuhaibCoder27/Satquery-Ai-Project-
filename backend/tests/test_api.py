@@ -212,3 +212,21 @@ def test_delete_session(client, s2):
     ]
     assert client.delete(f"/api/sessions/{sid}").status_code == 204
     assert client.get(f"/api/sessions/{sid}").status_code == 404
+
+
+def test_evaluation_results_endpoint(client):
+    d = get_settings().results_dir
+    (d / "demo_result.json").write_text(json.dumps({"systems": {"a": {"accuracy": 0.5}}}), encoding="utf-8")
+    (d / "bad.json").write_text("{not json", encoding="utf-8")
+    (d / "chart_demo.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    try:
+        body = client.get("/api/evaluation/results").json()
+        names = {f["name"]: f for f in body["files"]}
+        assert names["demo_result"]["data"]["systems"]["a"]["accuracy"] == 0.5
+        assert "error" in names["bad"]["data"] and "chart_demo.png" in body["charts"] and body["how_to_run"]
+        assert client.get("/api/evaluation/charts/chart_demo.png").status_code == 200
+        assert client.get("/api/evaluation/charts/..%2Fsecret.png").status_code == 404
+        assert client.get("/api/evaluation/charts/nothing.png").status_code == 404
+    finally:
+        for n in ("demo_result.json", "bad.json", "chart_demo.png"):
+            (d / n).unlink(missing_ok=True)

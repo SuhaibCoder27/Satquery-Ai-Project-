@@ -1,15 +1,23 @@
+import { Route, Routes } from "react-router-dom";
+
+import Layout from "./components/Layout";
+import About from "./pages/About";
+import Analyse from "./pages/Analyse";
+import Evaluation from "./pages/Evaluation";
+import History from "./pages/History";
+import ModelStatus from "./pages/ModelStatus";
+
 export default function App() {
   return (
-    <div className="grid h-full grid-cols-[340px_1fr_340px] gap-3 p-3">
-      <aside className="panel p-4" aria-label="Chat">
-        <h2 className="label">Chat</h2>
-      </aside>
-      <main className="panel p-4" aria-label="Map">
-        <h2 className="label">Map</h2>
-      </main>
-      <aside className="panel p-4" aria-label="Trace">
-        <h2 className="label">How this answer was made</h2>
-      </aside>
-    </div>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Analyse />} />
+        <Route path="history" element={<History />} />
+        <Route path="models" element={<ModelStatus />} />
+        <Route path="evaluation" element={<Evaluation />} />
+        <Route path="about" element={<About />} />
+        <Route path="*" element={<Analyse />} />
+      </Route>
+    </Routes>
   );
 }

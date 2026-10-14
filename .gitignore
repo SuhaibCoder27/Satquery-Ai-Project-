@@ -26,8 +26,9 @@ data/cache/
 models/*
 !models/.gitkeep
 !models/README.md
-data/samples/*.tif
-data/samples/*.tiff
+data/samples/*
+!data/samples/README.md
+!data/samples/manifest.json
 data/india_samples/*
 !data/india_samples/.gitkeep
 !data/india_samples/README.md
@@ -45,3 +46,4 @@ data/india_samples/*
 Thumbs.db
 .vscode/
 .idea/
+*.tsbuildinfo
