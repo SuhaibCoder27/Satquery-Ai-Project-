@@ -70,7 +70,7 @@ class ToolRun(SQLModel, table=True):
     step: int
     tool_name: str
     args: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
-    status: str = "pending"  # pending | running | done | error
+    status: str = "pending"  # pending | running | ok | error
     error: str | None = None
     result: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     latency_ms: float = 0.0

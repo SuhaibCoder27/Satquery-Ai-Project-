@@ -35,11 +35,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.demo_mode:
         import threading
 
-        threading.Thread(
-            target=lambda: log.info("warm-up finished", extra=get_model_manager().warm_up()),
-            daemon=True,
-            name="warmup",
-        ).start()
+        from app.router.ollama import warm_up as warm_up_llm
+
+        def _warm() -> None:
+            log.info("llm warm-up", extra={"ok": warm_up_llm()})
+            log.info("model warm-up finished", extra=get_model_manager().warm_up())
+
+        threading.Thread(target=_warm, daemon=True, name="warmup").start()
     yield
 
 

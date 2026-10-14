@@ -49,6 +49,10 @@ class Tool(ABC):
     model_key: str | None = None  # key in the ModelManager, if the tool uses a model
     needs_second_image: bool = False
 
+    def sanitize_args(self, args: dict[str, Any], question: str) -> dict[str, Any]:
+        """Hook: drop planner-invented argument values that the user did not ask for."""
+        return args
+
     @abstractmethod
     def _execute(self, image_ref: str, **args: Any) -> ToolResult: ...
 

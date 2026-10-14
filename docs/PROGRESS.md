@@ -29,3 +29,10 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - Finding: with transformers 5 the HF models must be loaded with `dtype=torch.float32` on CPU (fp16 default was ~10x slower).
 - Smoke test with real pretrained models on a public aerial harbour photo ran end to end (detect ~19 s, segment ~34 s incl. load, caption ~15 s on a 12-thread laptop CPU).
 - Tests: 53 passing (synthetic rasters for spectral/change/flood, fake models for detect/segment/Florence, tiny random U-Nets prove fine-tuned weights are detected and used).
+
+## Phase 3 - LLM router and composer (done)
+- `router/`: Ollama client (JSON mode, streaming, availability cache, `keep_alive`), prompt built from registry descriptions + 8 few-shot examples + image metadata, plan validation/repair (fuzzy tool names, schema coercion, required-arg filling, duplicate/step-limit handling, removal of invented optional args such as thresholds and hallucinated classes), rule-based fallback router (keywords + regex, compound questions via clause splitting), executor with per-tool timeout and progress events.
+- `composer/`: LLM composer streams from Ollama, an incremental number guard aborts the stream if any number is not in the tool results or the question (then the deterministic template answer replaces it); a deterministic "Sources" footer lists tools and pretrained/fine-tuned badges. Template composer is the fallback.
+- `core/orchestrator.py`: one turn = route -> execute -> compose; persists Turn, plan, ToolRun results/latency and overlay links in SQLite; emits the stream events used by Phase 4.
+- Verified against real `qwen2.5:3b` (Ollama): the router produced valid plans for 8 of 9 trial questions on CPU in roughly 12 s each; the first call after start-up can exceed 60 s (cold model load), hence `ollama_timeout_s=120` and the demo-mode warm-up. The 9th (cold start) fell back to rules as designed.
+- Tests: 105 passing, including fallback routing cases, plan validation, mocked-Ollama routing, number-grounding guard and a persistence test.

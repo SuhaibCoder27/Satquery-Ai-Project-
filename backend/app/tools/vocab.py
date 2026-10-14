@@ -87,3 +87,35 @@ def class_color(name: str) -> str:
     if name in DOTA_CLASSES:
         return _CLASS_COLORS[DOTA_CLASSES.index(name) % len(_CLASS_COLORS)]
     return _CLASS_COLORS[sum(map(ord, name)) % len(_CLASS_COLORS)]
+
+
+def classes_mentioned(question: str, classes: list[str]) -> list[str]:
+    """Keep only object classes that the question actually mentions (by name or synonym)."""
+    import re
+
+    q = question.lower()
+    keep: list[str] = []
+    for raw in classes:
+        cls = normalize_object_class(str(raw).replace("_", " "))
+        if not cls or cls in keep:
+            continue
+        words = [w for w, c in OBJECT_SYNONYMS.items() if c == cls] + [cls]
+        if any(re.search(rf"\b{re.escape(w)}\b", q) for w in words):
+            keep.append(cls)
+    return keep
+
+
+def landcover_mentioned(question: str, classes: list[str]) -> list[str]:
+    import re
+
+    q = question.lower()
+    keep: list[str] = []
+    for raw in classes:
+        key = str(raw).strip().lower()
+        cls = key if key in LOVEDA_CLASSES else LANDCOVER_SYNONYMS.get(key)
+        if not cls or cls in keep:
+            continue
+        words = [w for w, c in LANDCOVER_SYNONYMS.items() if c == cls] + [cls]
+        if any(re.search(rf"\b{re.escape(w)}\b", q) for w in words):
+            keep.append(cls)
+    return keep

@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # --- router LLM (Ollama) -----------------------------------------------
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
-    ollama_timeout_s: float = 60.0
+    ollama_timeout_s: float = 120.0
     use_llm_router: bool = True
     use_llm_composer: bool = True
 

@@ -16,7 +16,13 @@ from app.geo.tiling import core_region, make_tiles
 from app.geo.transform import pixels_to_hectares
 from app.tools._common import load_info, models_path, num, use_offline_hub_if_cached
 from app.tools.base import LegendItem, Tool, ToolError, ToolResult
-from app.tools.vocab import ADE_KEYWORD_TO_LOVEDA, LANDCOVER_SYNONYMS, LOVEDA_CLASSES, LOVEDA_PALETTE
+from app.tools.vocab import (
+    ADE_KEYWORD_TO_LOVEDA,
+    LANDCOVER_SYNONYMS,
+    LOVEDA_CLASSES,
+    LOVEDA_PALETTE,
+    landcover_mentioned,
+)
 
 MODEL_KEY = "segformer"
 TILE = 512
@@ -91,6 +97,16 @@ class SegmentTool(Tool):
         },
     }
     model_key = MODEL_KEY
+
+    def sanitize_args(self, args: dict[str, Any], question: str) -> dict[str, Any]:
+        out = dict(args)
+        if "classes" in out:
+            kept = landcover_mentioned(question, list(out["classes"]))
+            if kept:
+                out["classes"] = kept
+            else:
+                out.pop("classes")
+        return out
 
     def _execute(self, image_ref: str, **args: Any) -> ToolResult:
         import torch
