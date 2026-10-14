@@ -74,3 +74,14 @@ def pixels_to_hectares(info: ImageInfo, n_pixels: float) -> float | None:
     if info.pixel_area_m2 is None:
         return None
     return float(n_pixels * info.pixel_area_m2 / 10_000.0)
+
+
+def map_coords_to_pixels(info: ImageInfo, coords: list[list[float]]) -> np.ndarray:
+    """Inverse of ``to_map_coords``: GeoJSON positions -> ``(N, 2)`` pixel coordinates."""
+    pts = np.asarray(coords, dtype=float)
+    if info.map_mode == "geo":
+        assert info.crs is not None
+        xs, ys = warp_transform("EPSG:4326", info.crs, pts[:, 0].tolist(), pts[:, 1].tolist())
+        col, row = ~_affine(info) @ (np.asarray(xs), np.asarray(ys))
+        return np.stack([np.asarray(col), np.asarray(row)], axis=1)
+    return np.stack([pts[:, 0], info.height - pts[:, 1]], axis=1)

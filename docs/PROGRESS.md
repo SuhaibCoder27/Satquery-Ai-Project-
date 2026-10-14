@@ -36,3 +36,9 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - `core/orchestrator.py`: one turn = route -> execute -> compose; persists Turn, plan, ToolRun results/latency and overlay links in SQLite; emits the stream events used by Phase 4.
 - Verified against real `qwen2.5:3b` (Ollama): the router produced valid plans for 8 of 9 trial questions on CPU in roughly 12 s each; the first call after start-up can exceed 60 s (cold model load), hence `ollama_timeout_s=120` and the demo-mode warm-up. The 9th (cold start) fell back to rules as designed.
 - Tests: 105 passing, including fallback routing cases, plan validation, mocked-Ollama routing, number-grounding guard and a persistence test.
+
+## Phase 4 - API with live streaming (done)
+- `POST /api/chat` (SSE): `turn_started`, `plan_created`, `tool_started`, `tool_finished` (with overlay refs/URLs, metrics, model, fine-tuned flag), `answer_token`, optional `answer_replace` (when the number guard swaps in the template answer), `answer_done` (answer, composer, `numbers_grounded`, latencies) or `error`. Requests are validated before streaming starts so errors are normal JSON.
+- `GET /api/sessions`, `GET/DELETE /api/sessions/{id}` (turns, plan, tool runs, overlays), `GET /api/overlays/{id}` (GeoJSON or RGBA PNG), `GET /api/models/status` (+LLM availability, tool specs), `POST /api/models/warmup`, `GET /api/samples` and `POST /api/samples/{id}/open` (slots for harbour, airport, farmland, flood area, city growth pair, SAR flood, Sentinel-2), `POST /api/reports/{session_id}` (ReportLab PDF: question, answer, evidence image with overlays, tool table with timings and model versions, metrics).
+- Images now return `suggested_questions` by image type. Error envelope `{error:{code,message,details}}` is used everywhere; OpenAPI documents all paths.
+- Tests: 117 passing (SSE ordering, session continuation, error cases, before-image flow, SAR flood, samples, PDF with box evidence, OpenAPI).

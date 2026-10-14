@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.core.errors import APIError, NotFound
+from app.core.suggestions import suggested_questions
 from app.geo.loader import ImageError, ImageInfo
 from app.geo.store import get_image_store
 
@@ -38,6 +39,7 @@ class ImageOut(BaseModel):
     is_sample: bool
     preview_url: str
     map: MapInfo
+    suggested_questions: list[str]
 
 
 def to_out(info: ImageInfo) -> ImageOut:
@@ -48,6 +50,7 @@ def to_out(info: ImageInfo) -> ImageOut:
         bounds_wgs84=info.bounds_wgs84, is_sample=info.is_sample,
         preview_url=f"/api/images/{info.id}/preview",
         map=MapInfo(mode=info.map_mode, bounds=info.map_bounds()),
+        suggested_questions=suggested_questions(info),
     )  # fmt: skip
 
 
