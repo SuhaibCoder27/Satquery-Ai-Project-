@@ -49,3 +49,9 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - History (reopen, PDF report, delete), Model status (LLM + per-model table, warm-up, tool registry), Evaluation dashboard (reads `/api/evaluation/results`; charts derived only from numbers in the JSON files), About (architecture diagram, base paper, team placeholders).
 - Verified: tsc, eslint, 9 vitest tests (SSE parsing, event reducer, chart derivation), production build. A live API run (real Ollama router + YOLO) streamed a correct, grounded answer.
 - Not verified: visual inspection in a browser (the Chrome extension was not connected in this session), so layout polish has only been checked by type-check/build, not by eye.
+
+## Phase 6 - Training notebooks (done)
+- `scripts/make_notebooks.py` generates five notebooks (YOLO11-OBB/DOTAv1, Florence-2 LoRA/RSICD+RSVQA-LR, SegFormer/LoveDA, Siamese U-Net/LEVIR-CD, U-Net/Sen1Floods11) with install, dataset download, per-epoch checkpoints with automatic resume, evaluation cell writing `training_*.json`, and an export zip laid out like the repo. The U-Net and Otsu/Lee code in notebooks 04/05 is embedded from the app source so exported weights load unchanged.
+- `docs/TRAINING.md`: where to put weights and how the app detects them.
+- Verified locally: JSON validity, syntax of every code cell, export paths match the app probes, LoRA target regex matches 96 modules of the real native Florence-2 (3.2 M trainable parameters).
+- NOT verified: end-to-end execution (needs GPU and dataset downloads). Dataset field names (RSICD/RSVQA/TorchGeo/Sen1Floods11 splits) follow the published formats; each notebook prints what it loaded so mismatches are easy to spot.
