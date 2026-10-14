@@ -1,0 +1,70 @@
+"""FastAPI application entry point."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import __version__
+from app.api import health
+from app.config import get_settings
+from app.core.device import resolved_profile
+from app.core.errors import install_error_handlers
+from app.core.logging import get_logger, setup_logging
+from app.db.session import init_db
+
+log = get_logger("main")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    setup_logging(settings.log_level, settings.log_json)
+    init_db()
+    from app.core.model_manager import get_model_manager
+    from app.tools.base import get_registry
+
+    get_registry()  # build tools (registers models with the manager)
+    log.info(
+        "satquery started",
+        extra={"profile": resolved_profile(), "demo_mode": settings.demo_mode, "version": __version__},
+    )
+    if settings.demo_mode:
+        import threading
+
+        threading.Thread(
+            target=lambda: log.info("warm-up finished", extra=get_model_manager().warm_up()),
+            daemon=True,
+            name="warmup",
+        ).start()
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="SatQuery AI",
+        version=__version__,
+        description=(
+            "Interactive vision-language assistant for multimodal remote sensing analysis. "
+            "A local LLM router plans specialist tool calls; every number comes from a tool."
+        ),
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    install_error_handlers(app)
+    app.include_router(health.router)
+
+    return app
+
+
+setup_logging(get_settings().log_level, get_settings().log_json)
+app = create_app()

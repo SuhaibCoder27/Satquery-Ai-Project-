@@ -1,0 +1,47 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+pip_*.log
+
+# Node
+node_modules/
+frontend/dist/
+
+# Env / runtime
+.env
+backend/.env
+data/*.db
+data/satquery.db*
+data/uploads/
+data/overlays/
+data/reports/
+data/cache/
+
+# Model weights and large data (never commit)
+models/*
+!models/.gitkeep
+!models/README.md
+data/samples/*.tif
+data/samples/*.tiff
+data/india_samples/*
+!data/india_samples/.gitkeep
+!data/india_samples/README.md
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.zip
+
+# Notebooks outputs
+.ipynb_checkpoints/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

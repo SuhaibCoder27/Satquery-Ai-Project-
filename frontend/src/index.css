@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens: calm geospatial workstation. Teal ink + survey amber on warm paper. */
+:root {
+  --bg: 242 240 233;
+  --panel: 250 249 244;
+  --raised: 255 255 252;
+  --ink: 23 38 43;
+  --muted: 96 112 116;
+  --line: 218 214 200;
+  --accent: 15 107 110;
+  --accent-ink: 255 255 255;
+  --amber: 178 110 24;
+  --ok: 47 125 79;
+  --warn: 176 118 20;
+  --danger: 179 64 47;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 11 18 20;
+  --panel: 17 27 30;
+  --raised: 23 36 40;
+  --ink: 228 235 233;
+  --muted: 139 160 163;
+  --line: 38 54 58;
+  --accent: 79 179 176;
+  --accent-ink: 8 24 26;
+  --amber: 232 176 75;
+  --ok: 94 190 133;
+  --warn: 232 176 75;
+  --danger: 240 118 98;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-bg font-sans text-sm text-ink antialiased;
+}
+
+h1,
+h2,
+h3 {
+  @apply font-display;
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-panel border border-line bg-panel;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-raised px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-full border border-line px-2 py-0.5 text-xs text-muted;
+  }
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-muted;
+  }
+}
+
+/* Leaflet adjustments */
+.leaflet-container {
+  background: rgb(var(--bg));
+  font-family: inherit;
+}
+.leaflet-container.satquery-map {
+  background:
+    linear-gradient(rgb(var(--line) / 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(var(--line) / 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+    rgb(var(--bg));
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: rgb(var(--raised));
+  color: rgb(var(--ink));
+}
+.leaflet-control-zoom a {
+  background: rgb(var(--raised));
+  color: rgb(var(--ink));
+  border-color: rgb(var(--line));
+}
