@@ -63,6 +63,11 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router)
 
+    from app.api import images
+
+    for r in (images,):
+        app.include_router(r.router, prefix="/api")
+
     return app
 
 
