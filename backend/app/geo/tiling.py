@@ -183,3 +183,17 @@ class TileAccumulator:
 
     def result(self) -> np.ndarray:
         return self.sum / np.maximum(self.count, 1)[None]
+
+
+def core_region(tile: Tile, width: int, height: int, overlap_px: int) -> tuple[int, int, int, int]:
+    """Global ``(x0, y0, x1, y1)`` of the part of ``tile`` that "owns" its pixels.
+
+    Interior tile borders give up half the overlap so neighbouring tiles meet in the middle of the
+    overlap; borders on the image edge keep everything.
+    """
+    m = overlap_px // 2
+    x0 = tile.x + (m if tile.x > 0 else 0)
+    y0 = tile.y + (m if tile.y > 0 else 0)
+    x1 = tile.x + tile.w - (m if tile.x + tile.w < width else 0)
+    y1 = tile.y + tile.h - (m if tile.y + tile.h < height else 0)
+    return x0, y0, x1, y1

@@ -91,7 +91,9 @@ class ModelManager:
             return st.loaded
 
     def record(self, key: str, latency_ms: float) -> None:
-        st = self._state[key]
+        st = self._state.get(key)
+        if st is None:  # tool used without registration (e.g. in unit tests)
+            return
         st.calls += 1
         st.total_ms += latency_ms
 

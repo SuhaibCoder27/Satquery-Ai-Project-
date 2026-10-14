@@ -54,8 +54,13 @@ class Tool(ABC):
 
     def run(self, image_ref: str, **args: Any) -> ToolResult:
         """Run the tool, measuring latency. ``image_ref`` is an image id in the image store."""
+        from app.geo.loader import ImageError
+
         t0 = time.perf_counter()
-        result = self._execute(image_ref, **args)
+        try:
+            result = self._execute(image_ref, **args)
+        except ImageError as exc:
+            raise ToolError(str(exc)) from exc
         result.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if self.model_key:
             from app.core.model_manager import get_model_manager

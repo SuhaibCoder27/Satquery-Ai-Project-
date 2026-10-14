@@ -19,6 +19,13 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _database() -> None:
+    from app.db.session import init_db
+
+    init_db()
+
+
 @pytest.fixture(scope="session")
 def tmp_root() -> Path:
     return _TMP

@@ -205,10 +205,15 @@ def read_bands(
     return np.ma.filled(data.astype(np.float32), np.nan)
 
 
+def is_db_array(x: np.ndarray) -> bool:
+    """True if backscatter values look like dB (they contain negatives) rather than linear intensity."""
+    finite = x[np.isfinite(x)]
+    return bool(finite.size and finite.min() < 0)
+
+
 def to_db(x: np.ndarray) -> np.ndarray:
     """Linear backscatter -> dB. Data that already contains negatives is assumed to be dB."""
-    finite = x[np.isfinite(x)]
-    if finite.size and finite.min() < 0:
+    if is_db_array(x):
         return x
     return 10.0 * np.log10(np.maximum(x, 1e-6))
 

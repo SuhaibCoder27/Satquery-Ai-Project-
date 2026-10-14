@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     use_llm_composer: bool = True
 
     # --- models ------------------------------------------------------------
-    florence_model: str = "microsoft/Florence-2-base"
+    florence_model: str = "florence-community/Florence-2-base"
     yolo_lite_weights: str = "yolo11n-obb.pt"
     yolo_gpu_weights: str = "yolo11s-obb.pt"
     segformer_pretrained: str = "nvidia/segformer-b0-finetuned-ade-512-512"

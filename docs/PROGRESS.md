@@ -16,3 +16,16 @@
 - `geo/render.py`, `geo/overlays.py`, `geo/store.py`: RGBA rasterisation, overlay store (files + SQLite), image store with cached previews.
 - `/api/images`: upload (size limit, clear errors), list, metadata (incl. Leaflet map mode/bounds), preview, delete.
 - Tests: 30 passing using synthetic GeoTIFF/PNG fixtures (`tests/helpers.py`).
+
+## Phase 2 - Specialist tools (done)
+Seven tools behind the registry contract (`ToolResult` with latency, model name/version, `used_finetuned`, limitations):
+- `describe_scene`, `answer_visual_question` - Florence-2-base (native transformers port `florence-community/Florence-2-base`, remote-code fallback), optional LoRA from `models/florence2_lora/`. Plain-text prompt for VQA; phrase grounding via `<CAPTION_TO_PHRASE_GROUNDING>`. The pretrained model cannot answer questions reliably, so the tool returns a scene caption and flags this.
+- `detect_objects` - YOLO11-OBB, sliced inference with overlap, tile merge and OBB-NMS, class synonyms, resolution warning for coarse imagery.
+- `segment_land_cover` - SegFormer; fine-tuned LoveDA weights from `models/segformer_loveda/`, otherwise ADE20K SegFormer mapped to LoveDA classes (flagged as rough).
+- `spectral_index` - NDVI/NDWI/NDBI, exact full-resolution tile statistics, heatmap + threshold mask, hectares from the geotransform; explains missing bands.
+- `detect_change` - co-registration checks (footprint overlap, aspect ratio, phase-correlation shift), index differencing (or standardised RGB difference with Otsu), before/after class areas; optional Siamese U-Net.
+- `map_flood_sar` - Lee speckle filter, dB, Otsu (clamped to a plausible range), morphological clean-up, optional pre-flood image to separate new flooding; optional U-Net.
+- `ModelManager` loads each model once; `python -m app.scripts.download_models` fetches pretrained weights.
+- Finding: with transformers 5 the HF models must be loaded with `dtype=torch.float32` on CPU (fp16 default was ~10x slower).
+- Smoke test with real pretrained models on a public aerial harbour photo ran end to end (detect ~19 s, segment ~34 s incl. load, caption ~15 s on a 12-thread laptop CPU).
+- Tests: 53 passing (synthetic rasters for spectral/change/flood, fake models for detect/segment/Florence, tiny random U-Nets prove fine-tuned weights are detected and used).
