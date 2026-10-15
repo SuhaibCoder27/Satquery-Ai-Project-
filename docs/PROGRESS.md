@@ -55,3 +55,11 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - `docs/TRAINING.md`: where to put weights and how the app detects them.
 - Verified locally: JSON validity, syntax of every code cell, export paths match the app probes, LoRA target regex matches 96 modules of the real native Florence-2 (3.2 M trainable parameters).
 - NOT verified: end-to-end execution (needs GPU and dataset downloads). Dataset field names (RSICD/RSVQA/TorchGeo/Sen1Floods11 splits) follow the published formats; each notebook prints what it loaded so mismatches are easy to spot.
+
+## Phase 7 - Evaluation, documentation and demo preparation (done)
+- `evaluation/scripts/`: router-query set builder, router accuracy, latency benchmark, routed-vs-Florence comparison, QA eval, India sample labelling/scoring. Every script writes `evaluation/results/*.json`; the dashboard and docs read numbers only from those files.
+- Results currently produced by running scripts: `router_accuracy.json`, `latency_benchmark_lite.json` (plus charts). Training-dependent and India-set results are NOT yet available (need the Kaggle/Colab notebooks and labelled images).
+- Docs: `API.md`, `ARCHITECTURE.md`, `USER_GUIDE.md`, `VIVA_NOTES.md`; README refreshed.
+- `scripts/prepare_demo.{ps1,py}` for demo set-up/warm-up; frontend `ErrorBoundary`; hardening fixes in orchestrator, executor, fallback router, loader and segment tool, with new tests (`test_demo_paths.py`, `test_evaluation.py`).
+- Gates: pytest 150 passed, mypy clean, ruff clean (notebooks excluded), tsc/eslint clean, vitest 9 passed.
+- Still open: visual check of the UI in a browser; running the training notebooks; India test-set evaluation.

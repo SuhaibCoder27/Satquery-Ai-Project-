@@ -129,10 +129,11 @@ class SegmentTool(Tool):
                 rgb = read_rgb(info, src, out_shape=(t.h, t.w))
                 inputs = proc(images=rgb, return_tensors="pt").to(lm.device)
                 logits = lm.obj(**inputs).logits
-                logits = torch.nn.functional.interpolate(
-                    logits, size=(t.h, t.w), mode="bilinear", align_corners=False
-                )
+                # merge classes at logit resolution (H/4) first, then upsample only the 7 merged channels
                 probs = torch.einsum("bchw,ck->bkhw", logits.softmax(1), onehot)
+                probs = torch.nn.functional.interpolate(
+                    probs, size=(t.h, t.w), mode="bilinear", align_corners=False
+                )
                 pred = probs.argmax(1)[0].cpu().numpy().astype(np.uint8)
                 x0, y0, x1, y1 = core_region(t, aw, ah, OVERLAP)
                 class_map[y0:y1, x0:x1] = pred[y0 - t.y : y1 - t.y, x0 - t.x : x1 - t.x]

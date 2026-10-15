@@ -53,7 +53,7 @@ def tools(plan) -> list[str]:
         ("Describe this image", RGB, None, ["describe_scene"]),
         ("What is in this scene?", RGB, None, ["describe_scene"]),
         ("Is there a bridge near the river?", RGB, None, ["detect_objects"]),
-        ("Is the area mostly urban?", RGB, None, ["segment_land_cover"]),
+        ("How much of the area is urban?", RGB, None, ["segment_land_cover"]),
         ("Is the picture taken at night?", RGB, None, ["answer_visual_question"]),
     ],
 )

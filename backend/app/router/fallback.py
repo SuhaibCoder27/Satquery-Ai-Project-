@@ -14,7 +14,9 @@ from app.tools.vocab import DOTA_CLASSES, LANDCOVER_SYNONYMS, OBJECT_SYNONYMS
 _UNANSWERABLE = re.compile(
     r"\b(weather|forecast|tomorrow|next (year|month|week)|predict|will (it|the)|population|how many people|"
     r"who (owns|built|lives)|price|cost|worth|legal|ownership|name of the|what year was|when was this|"
-    r"gdp|revenue|salary|election|temperature|rainfall (next|tomorrow))\b",
+    r"gdp|revenue|salary|income|election|temperature|rainfall (next|tomorrow)|"
+    r"owner|mayor|language|tourists?|visitors?|drinkable|safe (to|for)|how old|age of|who is|"
+    r"(in|by) (20[3-9]\d|2[1-9]\d\d)|look like in)\b",
     re.I,
 )
 _COUNT = re.compile(r"\b(how many|count|number of|total number|tally|enumerate)\b", re.I)
@@ -22,7 +24,8 @@ _DETECT_VERB = re.compile(
     r"\b(detect|find|locate|where (is|are)|show (me )?(all )?(the )?|identify|spot)\b", re.I
 )
 _AREA = re.compile(
-    r"\b(how much|percent|percentage|proportion|fraction|share|area|hectare|ha\b|coverage|covered|extent|"
+    r"\b(how much|percent|percentage|proportion|fraction|share|(total |surface |land )?area (of|covered)|"
+    r"(built-?up|water|forest|green|farm\w*|crop\w*|urban) areas?|hectares?|ha|coverage|covered|extent|"
     r"acres?|square (km|metres|meters)|sq\.? ?km|land cover|land use|composition|breakdown)\b",
     re.I,
 )
@@ -121,15 +124,8 @@ def _intents(clause: str, full: str, ctx: RouteContext) -> list[ToolCall]:
         add("spectral_index", index=explicit)
         return calls
 
-    if _COUNT.search(clause) or (_DETECT_VERB.search(clause) and objs):
-        if objs:
-            add("detect_objects", classes=objs)
-            return calls
-        lc = _landcover_in(clause)
-        if lc and not _COUNT.search(clause):
-            add("segment_land_cover", classes=lc)
-            return calls
-        add("detect_objects")
+    if objs and (_COUNT.search(clause) or _DETECT_VERB.search(clause)):
+        add("detect_objects", classes=objs)
         return calls
 
     if not objs and (
@@ -150,6 +146,8 @@ def _intents(clause: str, full: str, ctx: RouteContext) -> list[ToolCall]:
     if _DESCRIBE.search(clause):
         add("describe_scene")
         return calls
+    if _COUNT.search(clause):  # "how many ..." with no recognised object: let the detector count everything
+        add("detect_objects")
     return calls
 
 

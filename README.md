@@ -40,6 +40,14 @@ make dev          # or: make demo
 Without `-WithML` only the lightweight stack is installed (enough to run the tests, the spectral/SAR/change
 tools and the UI); detection, captioning and segmentation need the ML extras.
 
+## Demo mode
+```powershell
+.\scripts\prepare_demo.ps1 --status       # which sample images are present
+.\scripts\prepare_demo.ps1 --synthetic    # offline stand-ins for the Sentinel / before-after slots (not real imagery)
+.\scripts\dev.ps1 -Demo                   # warm up all models and the Ollama model at start-up
+```
+See `docs/USER_GUIDE.md` for providing your own public sample images.
+
 ## Configuration
 Copy `.env.example` to `.env`. Useful settings: `SATQUERY_PROFILE` (`auto|lite|gpu`),
 `SATQUERY_OLLAMA_MODEL` (`qwen2.5:1.5b`, `qwen2.5:3b`, `qwen2.5:7b`), `SATQUERY_DEMO_MODE`.
@@ -52,7 +60,7 @@ Copy `.env.example` to `.env`. Useful settings: `SATQUERY_PROFILE` (`auto|lite|g
 
 ## Documentation
 `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/USER_GUIDE.md`, `docs/TRAINING.md`, `docs/VIVA_NOTES.md`,
-`docs/PROGRESS.md`. Project rules for AI assistants: `CLAUDE.md`.
+`docs/PROGRESS.md`. Evaluation scripts: `evaluation/scripts/` (results in `evaluation/results/`). Project rules for AI assistants: `CLAUDE.md`.
 
 ## Trained weights
 Training runs in Kaggle/Colab (see `notebooks/` and `docs/TRAINING.md`). Place the exported weights in

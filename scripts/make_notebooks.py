@@ -59,7 +59,11 @@ def write_nb(name: str, cells: list[dict]) -> None:
     nb = {
         "cells": cells,
         "metadata": {
-            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "kernelspec": {
+                "display_name": "Python 3",
+                "language": "python",
+                "name": "python3",
+            },
             "language_info": {"name": "python"},
             "accelerator": "GPU",
         },
@@ -182,8 +186,12 @@ def nb01() -> None:
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copy(best_path, dest / "best.pt")
             """),
-        export_cell("models/yolo11_obb_dota", "training_yolo11_obb_dota.json", "yolo11_obb_dota.zip",
-                    "Download the zip from the Output panel (Kaggle) or Files panel (Colab) and unzip it at the repo root."),
+        export_cell(
+            "models/yolo11_obb_dota",
+            "training_yolo11_obb_dota.json",
+            "yolo11_obb_dota.zip",
+            "Download the zip from the Output panel (Kaggle) or Files panel (Colab) and unzip it at the repo root.",
+        ),
     ]
     write_nb("01_yolo11_obb_dota.ipynb", cells)
 
@@ -433,8 +441,12 @@ def nb02() -> None:
             model.save_pretrained(dest)
             print(sorted(p.name for p in dest.iterdir()))
             """),
-        export_cell("models/florence2_lora", "training_florence2_lora.json", "florence2_lora.zip",
-                    "Unzip at the repo root: the app detects models/florence2_lora/adapter_config.json automatically."),
+        export_cell(
+            "models/florence2_lora",
+            "training_florence2_lora.json",
+            "florence2_lora.zip",
+            "Unzip at the repo root: the app detects models/florence2_lora/adapter_config.json automatically.",
+        ),
     ]
     write_nb("02_florence2_lora_rsvqa_rsicd.ipynb", cells)
 
@@ -572,8 +584,12 @@ def nb03() -> None:
             SegformerImageProcessor(do_reduce_labels=False).save_pretrained(dest)
             print(sorted(p.name for p in dest.iterdir()))
             """),
-        export_cell("models/segformer_loveda", "training_segformer_loveda.json", "segformer_loveda.zip",
-                    "Unzip at the repo root: the app detects models/segformer_loveda/config.json automatically."),
+        export_cell(
+            "models/segformer_loveda",
+            "training_segformer_loveda.json",
+            "segformer_loveda.zip",
+            "Unzip at the repo root: the app detects models/segformer_loveda/config.json automatically.",
+        ),
     ]
     write_nb("03_segformer_loveda.ipynb", cells)
 
@@ -704,8 +720,12 @@ def nb04() -> None:
             dest = EXPORT / "models" / "change_levircd"; dest.mkdir(parents=True, exist_ok=True)
             torch.save({"state_dict": model.state_dict(), "in_ch": 3, "base": BASE, "version": "levircd-" + time.strftime("%Y%m%d")}, dest / "model.pt")
             """),
-        export_cell("models/change_levircd", "training_change_levircd.json", "change_levircd.zip",
-                    "Unzip at the repo root: the app detects models/change_levircd/model.pt automatically."),
+        export_cell(
+            "models/change_levircd",
+            "training_change_levircd.json",
+            "change_levircd.zip",
+            "Unzip at the repo root: the app detects models/change_levircd/model.pt automatically.",
+        ),
     ]
     write_nb("04_change_levircd.ipynb", cells)
 
@@ -852,8 +872,12 @@ def nb05() -> None:
             dest = EXPORT / "models" / "sar_flood_sen1floods11"; dest.mkdir(parents=True, exist_ok=True)
             torch.save({"state_dict": model.state_dict(), "in_ch": 2, "base": BASE, "version": "sen1floods11-" + time.strftime("%Y%m%d")}, dest / "model.pt")
             """),
-        export_cell("models/sar_flood_sen1floods11", "training_sar_flood_sen1floods11.json", "sar_flood_sen1floods11.zip",
-                    "Unzip at the repo root: the app detects models/sar_flood_sen1floods11/model.pt automatically."),
+        export_cell(
+            "models/sar_flood_sen1floods11",
+            "training_sar_flood_sen1floods11.json",
+            "sar_flood_sen1floods11.zip",
+            "Unzip at the repo root: the app detects models/sar_flood_sen1floods11/model.pt automatically.",
+        ),
     ]
     write_nb("05_sar_flood_sen1floods11.ipynb", cells)
 

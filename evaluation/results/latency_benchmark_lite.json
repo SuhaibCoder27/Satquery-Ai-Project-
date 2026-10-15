@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-10-14T17:52:40+00:00",
+  "profile": "lite",
+  "device": "cpu",
+  "cuda_available": false,
+  "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "runs_per_tool": 3,
+  "tools": {
+    "describe_scene": {
+      "cold_ms": 42354.7,
+      "mean_ms": 17575.9,
+      "p50_ms": 17717.1,
+      "p95_ms": 17887.2,
+      "n": 3,
+      "image": "C:\\Users\\suhai\\OneDrive\\Desktop\\sat Ai College Project\\Sat query project\\data\\samples\\harbour.jpg",
+      "model": "Florence-2-base",
+      "used_finetuned": false
+    },
+    "answer_visual_question": {
+      "cold_ms": 23704.3,
+      "mean_ms": 23272.7,
+      "p50_ms": 23371.7,
+      "p95_ms": 23521.8,
+      "n": 3,
+      "image": "C:\\Users\\suhai\\OneDrive\\Desktop\\sat Ai College Project\\Sat query project\\data\\samples\\harbour.jpg",
+      "model": "Florence-2-base",
+      "used_finetuned": false
+    },
+    "detect_objects": {
+      "cold_ms": 9524.8,
+      "mean_ms": 4142.8,
+      "p50_ms": 4914.0,
+      "p95_ms": 4974.9,
+      "n": 3,
+      "image": "C:\\Users\\suhai\\OneDrive\\Desktop\\sat Ai College Project\\Sat query project\\data\\samples\\harbour.jpg",
+      "model": "YOLO11-OBB (yolo11n-obb.pt)",
+      "used_finetuned": false
+    },
+    "segment_land_cover": {
+      "cold_ms": 20094.6,
+      "mean_ms": 20242.2,
+      "p50_ms": 18835.2,
+      "p95_ms": 24185.9,
+      "n": 3,
+      "image": "C:\\Users\\suhai\\OneDrive\\Desktop\\sat Ai College Project\\Sat query project\\data\\samples\\harbour.jpg",
+      "model": "SegFormer (nvidia/segformer-b0-finetuned-ade-512-512, ADE20K mapped to LoveDA)",
+      "used_finetuned": false
+    },
+    "spectral_index": {
+      "cold_ms": 3748.2,
+      "mean_ms": 1707.9,
+      "p50_ms": 1682.1,
+      "p95_ms": 1864.1,
+      "n": 3,
+      "image": "generated 1024x1024 raster",
+      "model": "NumPy band arithmetic",
+      "used_finetuned": false
+    },
+    "detect_change": {
+      "cold_ms": 1863.3,
+      "mean_ms": 1784.7,
+      "p50_ms": 1795.5,
+      "p95_ms": 1811.0,
+      "n": 3,
+      "image": "generated 1024x1024 raster",
+      "model": "Index differencing baseline",
+      "used_finetuned": false
+    },
+    "map_flood_sar": {
+      "cold_ms": 815.4,
+      "mean_ms": 820.2,
+      "p50_ms": 795.6,
+      "p95_ms": 875.2,
+      "n": 3,
+      "image": "generated 1024x1024 raster",
+      "model": "Lee filter + Otsu threshold",
+      "used_finetuned": false
+    }
+  },
+  "failed": {}
+}

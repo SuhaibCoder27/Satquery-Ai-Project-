@@ -1,0 +1,567 @@
+{
+  "generated_at": "2026-10-14T08:34:31+00:00",
+  "n_queries": 200,
+  "router_model": "qwen2.5:3b",
+  "llm_router_status": "evaluated",
+  "labels": "authored by the project team (evaluation/scripts/build_router_queries.py), not by either router",
+  "systems": {
+    "rule_fallback": {
+      "tool_set_accuracy": 0.925,
+      "exact_plan_accuracy": 0.915,
+      "args_accuracy": 0.92,
+      "unanswerable_accuracy": 0.9667,
+      "mean_latency_ms": 0.3,
+      "n": 200
+    },
+    "llm_router": {
+      "tool_set_accuracy": 0.82,
+      "exact_plan_accuracy": 0.805,
+      "args_accuracy": 0.9011,
+      "unanswerable_accuracy": 0.9333,
+      "mean_latency_ms": 10550.6,
+      "n": 200,
+      "fell_back_to_rules": 0
+    }
+  },
+  "by_category": {
+    "compound": {
+      "n": 45,
+      "rule_fallback_accuracy": 0.9556,
+      "llm_router_accuracy": 0.7333
+    },
+    "simple": {
+      "n": 85,
+      "rule_fallback_accuracy": 0.9882,
+      "llm_router_accuracy": 0.8353
+    },
+    "tricky": {
+      "n": 40,
+      "rule_fallback_accuracy": 0.725,
+      "llm_router_accuracy": 0.8
+    },
+    "unanswerable": {
+      "n": 30,
+      "rule_fallback_accuracy": 0.9667,
+      "llm_router_accuracy": 0.9333
+    }
+  },
+  "failures": {
+    "rule_fallback": [
+      {
+        "id": "q083",
+        "question": "Is there a river running through the scene?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q087",
+        "question": "How many planes are there and how much new built-up area appeared?",
+        "expected": [
+          "detect_objects",
+          "detect_change"
+        ],
+        "predicted": [
+          "detect_objects",
+          "spectral_index"
+        ]
+      },
+      {
+        "id": "q120",
+        "question": "How many ships are visible, and is the harbour crowded or empty?",
+        "expected": [
+          "detect_objects",
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q138",
+        "question": "tell me what you see",
+        "expected": [
+          "describe_scene"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q139",
+        "question": "what is going on here",
+        "expected": [
+          "describe_scene"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q143",
+        "question": "is the area mostly urban?",
+        "expected": [
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q148",
+        "question": "Is the road network dense?",
+        "expected": [
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q149",
+        "question": "is it green?",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q155",
+        "question": "has anything been built here?",
+        "expected": [
+          "detect_change"
+        ],
+        "predicted": [
+          "describe_scene"
+        ]
+      },
+      {
+        "id": "q157",
+        "question": "Is the river wider than before?",
+        "expected": [
+          "detect_change"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q159",
+        "question": "what is different now?",
+        "expected": [
+          "detect_change"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q167",
+        "question": "Does this look like a port or an airport?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q169",
+        "question": "Anything unusual in this image?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "describe_scene"
+        ]
+      },
+      {
+        "id": "q170",
+        "question": "what does this satellite scene show overall?",
+        "expected": [
+          "describe_scene"
+        ],
+        "predicted": [
+          "answer_visual_question"
+        ]
+      },
+      {
+        "id": "q199",
+        "question": "What is the underground water level?",
+        "expected": "unanswerable",
+        "predicted": [
+          "answer_visual_question"
+        ]
+      }
+    ],
+    "llm_router": [
+      {
+        "id": "q021",
+        "question": "Estimate the area covered by roads.",
+        "expected": [
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q025",
+        "question": "Estimate the area covered by buildings.",
+        "expected": [
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q038",
+        "question": "How much water area is there?",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q042",
+        "question": "How much built-up area is there?",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q043",
+        "question": "Show the urban area.",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "detect_change"
+        ]
+      },
+      {
+        "id": "q044",
+        "question": "Map the built-up land.",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "detect_change"
+        ]
+      },
+      {
+        "id": "q045",
+        "question": "How many hectares are built-up?",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q076",
+        "question": "What colour is the roof of the largest building?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q077",
+        "question": "Is the image taken at night?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": "unanswerable"
+      },
+      {
+        "id": "q078",
+        "question": "Does the scene look urban or rural?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q080",
+        "question": "Are the roads straight or curved?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": "unanswerable"
+      },
+      {
+        "id": "q082",
+        "question": "Is the terrain flat or hilly?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": "unanswerable"
+      },
+      {
+        "id": "q083",
+        "question": "Is there a river running through the scene?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q084",
+        "question": "Does the area look well planned?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": "unanswerable"
+      },
+      {
+        "id": "q090",
+        "question": "How much vegetation and how much water is there?",
+        "expected": [
+          "spectral_index",
+          "spectral_index"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q110",
+        "question": "Which areas are flooded and what does the scene look like?",
+        "expected": [
+          "map_flood_sar",
+          "describe_scene"
+        ],
+        "predicted": [
+          "map_flood_sar"
+        ]
+      },
+      {
+        "id": "q111",
+        "question": "Map the flood and tell me how much new flooding appeared.",
+        "expected": [
+          "map_flood_sar"
+        ],
+        "predicted": [
+          "map_flood_sar",
+          "detect_change"
+        ]
+      },
+      {
+        "id": "q113",
+        "question": "Describe the scene, count the ships and give the water percentage.",
+        "expected": [
+          "describe_scene",
+          "detect_objects",
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "detect_objects",
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q117",
+        "question": "How many roundabouts are there, and describe the roads.",
+        "expected": [
+          "detect_objects",
+          "describe_scene"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q120",
+        "question": "How many ships are visible, and is the harbour crowded or empty?",
+        "expected": [
+          "detect_objects",
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q121",
+        "question": "Is the area green, and how much built-up land is there?",
+        "expected": [
+          "spectral_index",
+          "spectral_index"
+        ],
+        "predicted": [
+          "spectral_index",
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q124",
+        "question": "How much vegetation is there and how did it change since the last image?",
+        "expected": [
+          "spectral_index",
+          "detect_change"
+        ],
+        "predicted": [
+          "segment_land_cover",
+          "detect_change"
+        ]
+      },
+      {
+        "id": "q126",
+        "question": "How much vegetation is there and what has changed since the earlier image?",
+        "expected": [
+          "spectral_index",
+          "detect_change"
+        ],
+        "predicted": [
+          "detect_change"
+        ]
+      },
+      {
+        "id": "q127",
+        "question": "Show the water area and the built-up area.",
+        "expected": [
+          "spectral_index",
+          "spectral_index"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q129",
+        "question": "Describe the image and map the flooding.",
+        "expected": [
+          "describe_scene",
+          "map_flood_sar"
+        ],
+        "predicted": [
+          "map_flood_sar"
+        ]
+      },
+      {
+        "id": "q130",
+        "question": "How many swimming pools and tennis courts are there, and describe the neighbourhood?",
+        "expected": [
+          "detect_objects",
+          "describe_scene"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q141",
+        "question": "how green is this place",
+        "expected": [
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "spectral_index"
+        ]
+      },
+      {
+        "id": "q148",
+        "question": "Is the road network dense?",
+        "expected": [
+          "segment_land_cover"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q153",
+        "question": "concrete and buildings coverage",
+        "expected": [
+          "spectral_index"
+        ],
+        "predicted": [
+          "segment_land_cover"
+        ]
+      },
+      {
+        "id": "q165",
+        "question": "how much new flooding compared with before the storm?",
+        "expected": [
+          "map_flood_sar"
+        ],
+        "predicted": [
+          "detect_change"
+        ]
+      },
+      {
+        "id": "q166",
+        "question": "What is the biggest object in this image?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q167",
+        "question": "Does this look like a port or an airport?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q168",
+        "question": "is it daytime",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": "unanswerable"
+      },
+      {
+        "id": "q169",
+        "question": "Anything unusual in this image?",
+        "expected": [
+          "answer_visual_question"
+        ],
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q192",
+        "question": "What is the name of the ship in the centre?",
+        "expected": "unanswerable",
+        "predicted": [
+          "detect_objects"
+        ]
+      },
+      {
+        "id": "q196",
+        "question": "Is the water drinkable?",
+        "expected": "unanswerable",
+        "predicted": [
+          "spectral_index"
+        ]
+      }
+    ]
+  }
+}

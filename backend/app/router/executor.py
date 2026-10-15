@@ -47,7 +47,11 @@ def inject_args(
 
 
 def execute_plan(
-    plan: Plan, image_id: str, before_image_id: str | None, registry: ToolRegistry
+    plan: Plan,
+    image_id: str,
+    before_image_id: str | None,
+    registry: ToolRegistry,
+    deadline: float | None = None,
 ) -> Iterator[StepOutcome]:
     """Yield a ``running`` outcome before each tool and a final ``ok``/``error`` outcome after it."""
     timeout = get_settings().tool_timeout_s
@@ -55,6 +59,14 @@ def execute_plan(
         args = inject_args(call.tool, call.args, registry, before_image_id)
         out = StepOutcome(step=i, tool=call.tool, args=call.args, status="running")
         yield out
+        if deadline is not None and time.monotonic() > deadline:
+            out.status = "error"
+            out.error = (
+                f"{call.tool} was skipped because the time budget for this question "
+                f"({get_settings().chat_timeout_s:.0f} s) was used up by earlier steps."
+            )
+            yield out
+            continue
         t0 = time.perf_counter()
         try:
             fut = _pool.submit(registry.get(call.tool).run, image_id, **args)

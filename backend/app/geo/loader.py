@@ -156,9 +156,17 @@ def _inspect_tiff(p: Path, name: str) -> ImageInfo:
 Win = tuple[int, int, int, int]  # x, y, width, height
 
 
-def _read_pil(
-    info: ImageInfo, bands: list[int] | None, win: Win | None, out_shape: tuple[int, int] | None
-) -> np.ndarray:
+_pil_cache: dict[tuple[str, float, int], np.ndarray] = {}
+_PIL_CACHE_MAX_BYTES = 300_000_000
+
+
+def _decode_pil(info: ImageInfo) -> np.ndarray:
+    """Decode a PNG/JPG once and keep the last two decoded images (tiled tools read many windows)."""
+    key = (info.path, os.path.getmtime(info.path), info.band_count)
+    with _stretch_lock:
+        hit = _pil_cache.get(key)
+    if hit is not None:
+        return hit
     with Image.open(info.path) as raw:
         im: Image.Image = raw
         if info.band_count == 1 and raw.mode == "P":
@@ -167,6 +175,18 @@ def _read_pil(
             im = raw.convert("RGB")
         arr = np.asarray(im)
     arr = arr[None] if arr.ndim == 2 else np.transpose(arr, (2, 0, 1))
+    if arr.nbytes <= _PIL_CACHE_MAX_BYTES:
+        with _stretch_lock:
+            while len(_pil_cache) >= 2:
+                _pil_cache.pop(next(iter(_pil_cache)))
+            _pil_cache[key] = arr
+    return arr
+
+
+def _read_pil(
+    info: ImageInfo, bands: list[int] | None, win: Win | None, out_shape: tuple[int, int] | None
+) -> np.ndarray:
+    arr = _decode_pil(info)
     if win:
         x, y, w, h = win
         arr = arr[:, y : y + h, x : x + w]

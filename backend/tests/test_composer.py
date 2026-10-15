@@ -195,3 +195,15 @@ def test_run_turn_tool_error_and_unknown_session(tmp_path):
         next(e for e in events if e["event"] == "answer_done")["data"]["answer"].count("could not run") == 1
     )
     assert list(run_turn("nope", "hi"))[0]["event"] == "error"
+
+
+def test_time_budget_skips_remaining_steps(tmp_path, monkeypatch):
+    from app.config import get_settings
+
+    image = get_image_store().add_file(make_s2_tif(tmp_path / "scene.tif"))
+    sess = create_session(image.id, None)
+    monkeypatch.setattr(get_settings(), "chat_timeout_s", -1.0)  # budget already exhausted
+    events = list(run_turn(sess.id, "Compute NDVI"))
+    fin = next(e for e in events if e["event"] == "tool_finished")["data"]
+    assert fin["status"] == "error" and "time budget" in fin["error"]
+    assert next(e for e in events if e["event"] == "answer_done")["data"]["answer"]

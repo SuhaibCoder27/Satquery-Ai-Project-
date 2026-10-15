@@ -65,6 +65,7 @@ def create_session(image_id: str, before_image_id: str | None, title: str = "") 
 def run_turn(session_id: str, question: str) -> Iterator[Event]:
     """Generator of ``{"event": name, "data": {...}}`` dicts for one question."""
     t_start = time.perf_counter()
+    t_deadline = time.monotonic() + get_settings().chat_timeout_s
     store, registry = get_image_store(), get_registry()
     with session_scope() as db:
         sess = db.get(ChatSession, session_id)
@@ -118,7 +119,7 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
         outcomes: dict[int, StepOutcome] = {}
         run_ids: dict[int, str] = {}
         overlay_ids: list[str] = []
-        for o in execute_plan(plan, image_id, before_id, registry):
+        for o in execute_plan(plan, image_id, before_id, registry, deadline=t_deadline):
             outcomes[o.step] = o
             if o.status == "running":
                 run_ids[o.step] = uuid.uuid4().hex[:12]

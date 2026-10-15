@@ -1,0 +1,73 @@
+# User guide
+
+## 1. Start the app
+```powershell
+.\scripts\dev.ps1            # backend :8000 + frontend :5173
+.\scripts\dev.ps1 -Demo      # same, and pre-load every model (and the Ollama model) at start-up
+```
+Open <http://localhost:5173>. Make sure Ollama is running (`ollama serve`; the Windows app does this for you). If it is not,
+the header shows **LLM offline: rule router** and the app still works with the keyword router and template answers.
+
+## 2. Load an image
+* **Upload image** (PNG, JPG, GeoTIFF) or drag a file onto the upload box.
+* **Sample scenes**: harbour, airport, farmland, flood area, city growth (before/after), SAR flood, Sentinel-2 scene.
+  A grey sample means its file is missing: run `.\scripts\prepare_demo.ps1 --status` to see which, then
+  * `.\scripts\prepare_demo.ps1 --sources data\samples\sources.json` (copy `sources.example.json`, fill in public image URLs you may use), or
+  * `.\scripts\prepare_demo.ps1 --local harbour=C:\pics\port.jpg city_before=a.tif city_after=b.tif`, or
+  * `.\scripts\prepare_demo.ps1 --synthetic` for offline *stand-ins* of the Sentinel / before-after slots (clearly synthetic; for UI demos only).
+* **Add before image** (change detection, or new-flooding vs permanent water on SAR).
+
+What works with which image:
+
+| Image | Good questions | Needs |
+|-------|----------------|-------|
+| RGB aerial / satellite (high resolution) | counting objects, land-cover percentages and hectares, describe | - |
+| Sentinel-2 multispectral GeoTIFF | NDVI / NDWI / NDBI, areas in hectares, change between dates | NIR (B08), SWIR (B11) for NDBI |
+| Sentinel-1 SAR GeoTIFF (VV, VH) | flooded / open-water area | VV band |
+| Two images of the same area | "what changed", "how much vegetation was lost" | same footprint (the app checks overlap and alignment) |
+
+Detection is trained for sub-metre imagery; on 10 m Sentinel pixels counts are unreliable and the answer says so.
+
+## 3. Ask
+Type a question or click a suggestion. Examples:
+* "How many ships are in the harbour?"
+* "What percentage of the image is water and forest?"
+* "How healthy is the vegetation?" (Sentinel-2)
+* "Count the ships and check if the water area changed since 2022" (two tools in one question)
+* "Which areas are flooded?" (SAR)
+
+## 4. Read the evidence
+* **Map (centre):** oriented boxes (click one for class, confidence, size), segmentation masks, index heatmaps, change maps.
+  The **Layers** panel has toggles, an opacity slider and the legend. With a before image, drag the **swipe** line.
+* **Trace (right):** the router plan (and why the rule router was used, if so), every tool with live status, latency, model and
+  version, a **pretrained / fine-tuned** badge, limitations, and raw metrics. Click an earlier answer in the chat to see its trace and layers.
+* **Answer (left):** the sentence numbers come from tool results; the badge "every number came from a tool" confirms the guard passed.
+  A *template answer* means the LLM was unavailable or wrote a number no tool produced.
+
+## 5. Pages
+* **History**: reopen a conversation, export a **PDF report** (question, answer, evidence image, tool table with timings and model versions), delete.
+* **Model status**: loaded models, device, pretrained vs fine-tuned, latency, Ollama status, tool list; "Load all models now" warms them up.
+* **Evaluation**: charts of the results written by `evaluation/scripts` (empty until you run them).
+* **About**: architecture, base paper, team placeholders (edit `frontend/src/pages/About.tsx`).
+
+## 6. Troubleshooting
+| Symptom | Fix |
+|---------|-----|
+| "backend offline" badge | start the backend (`.\scripts\dev.ps1`), check port 8000 |
+| "LLM offline" | start Ollama and `ollama pull qwen2.5:3b`; the app keeps working with rules |
+| First question takes a minute | models and the LLM load lazily; use `-Demo` or "Load all models now" |
+| `NDVI needs a near-infrared band` | the image is RGB; use a Sentinel-2 GeoTIFF |
+| "Flood mapping needs a Sentinel-1 SAR image" | upload a VV/VH GeoTIFF or open the SAR sample |
+| Upload rejected (413) | file larger than `SATQUERY_MAX_UPLOAD_MB` (default 200) |
+| Detection/segmentation errors about missing packages | install the ML extras: `.\scripts\setup.ps1 -WithML` and `.\scripts\download_models.ps1` |
+| Slow on CPU | try `SATQUERY_OLLAMA_MODEL=qwen2.5:1.5b`, or smaller images |
+
+## 7. Evaluation (for the report)
+```powershell
+.venv\Scripts\python evaluation\scripts\eval_router.py            # LLM router vs rule router on 200 labelled questions
+.venv\Scripts\python evaluation\scripts\benchmark_latency.py      # per-tool latency for this hardware profile
+.venv\Scripts\python evaluation\scripts\label_india.py            # label your Indian test images (data\india_samples)
+.venv\Scripts\python evaluation\scripts\eval_routed_vs_florence.py   # routed system vs Florence-2 alone
+.venv\Scripts\python evaluation\scripts\score_india.py            # routed system on the India set
+```
+Results land in `evaluation/results/` and appear on the Evaluation page. Never type numbers into the report by hand; cite these files.

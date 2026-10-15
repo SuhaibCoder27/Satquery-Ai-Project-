@@ -1,0 +1,8 @@
+# Lint settings for scripts/ and evaluation/ (the backend has its own in backend/pyproject.toml)
+line-length = 110
+target-version = "py311"
+extend-exclude = [".venv", "frontend", "backend", "notebooks"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B008"]
