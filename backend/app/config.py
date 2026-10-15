@@ -44,6 +44,16 @@ class Settings(BaseSettings):
     use_llm_router: bool = True
     use_llm_composer: bool = True
 
+    # --- live satellite data (optional online mode) ----------------------------
+    live_enabled: bool = True
+    live_s2_stac_url: str = "https://earth-search.aws.element84.com/v1"
+    live_s1_stac_url: str = "https://planetarycomputer.microsoft.com/api/stac/v1"
+    live_timeout_s: float = 25.0
+    live_max_area_km2: float = 400.0  # largest bounding box that may be fetched (10 m pixels)
+    live_min_valid_pct: float = 60.0  # reject scenes covering less of the box than this
+    live_scheduler_enabled: bool = True
+    live_check_interval_h: float = 24.0
+
     # --- models ------------------------------------------------------------
     florence_model: str = "florence-community/Florence-2-base"
     yolo_lite_weights: str = "yolo11n-obb.pt"
@@ -66,6 +76,10 @@ class Settings(BaseSettings):
     @property
     def overlays_dir(self) -> Path:
         return self.data_dir / "overlays"
+
+    @property
+    def live_cache_dir(self) -> Path:
+        return self.data_dir / "cache" / "live"
 
     @property
     def reports_dir(self) -> Path:

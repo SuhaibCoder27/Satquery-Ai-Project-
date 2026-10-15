@@ -13,7 +13,9 @@ specialist models for precise counting/measurement, Sentinel-2 multispectral + S
 evaluation on a custom Indian test set.
 
 ## Hard constraints (never break)
-- **Zero cost.** No paid APIs, no cloud hosting. Localhost only; fully offline after setup.
+- **Zero cost.** No paid APIs, no cloud hosting. Localhost only; fully offline after setup. The one exception is the
+  optional **Live data** module (`backend/app/live`): free, keyless STAC catalogues, never required, never imported by the
+  offline pipeline, and it must fail with a clear message when offline.
 - Must run on a **16 GB RAM laptop, no GPU** (`lite` profile). Use CUDA automatically if present (`gpu`).
 - Load models **once** (lazy on first use, via `ModelManager`), never per request. Warm up in demo mode.
 - If fine-tuned weights are missing in `models/`, fall back to pretrained and show a **"pretrained" badge**.

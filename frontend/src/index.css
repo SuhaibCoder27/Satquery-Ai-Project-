@@ -71,6 +71,9 @@ h3 {
   .chip {
     @apply inline-flex items-center rounded-full border border-line px-2 py-0.5 text-xs text-muted;
   }
+  .field {
+    @apply w-full rounded-md border border-line bg-raised px-2 py-1.5 text-sm text-ink disabled:opacity-50;
+  }
   .label {
     @apply text-[11px] font-semibold uppercase tracking-wider text-muted;
   }

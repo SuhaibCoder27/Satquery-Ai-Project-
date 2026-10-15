@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -42,7 +43,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             log.info("model warm-up finished", extra=get_model_manager().warm_up())
 
         threading.Thread(target=_warm, daemon=True, name="warmup").start()
+    scheduler: asyncio.Task[None] | None = None
+    if settings.live_enabled and settings.live_scheduler_enabled:
+        from app.live.watch import scheduler_loop
+
+        scheduler = asyncio.create_task(scheduler_loop(), name="watch-scheduler")
     yield
+    if scheduler is not None:
+        scheduler.cancel()
 
 
 def create_app() -> FastAPI:
@@ -65,9 +73,9 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router)
 
-    from app.api import chat, evaluation, images, models_api, overlays, reports, samples, sessions
+    from app.api import chat, evaluation, images, live, models_api, overlays, reports, samples, sessions
 
-    for r in (images, chat, sessions, overlays, models_api, samples, reports, evaluation):
+    for r in (images, chat, sessions, overlays, models_api, samples, reports, evaluation, live):
         app.include_router(r.router, prefix="/api")
 
     return app

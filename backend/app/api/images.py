@@ -40,6 +40,7 @@ class ImageOut(BaseModel):
     preview_url: str
     map: MapInfo
     suggested_questions: list[str]
+    live: dict[str, Any] | None = None  # provenance of images fetched from the live catalogues
 
 
 def to_out(info: ImageInfo) -> ImageOut:
@@ -50,7 +51,7 @@ def to_out(info: ImageInfo) -> ImageOut:
         bounds_wgs84=info.bounds_wgs84, is_sample=info.is_sample,
         preview_url=f"/api/images/{info.id}/preview",
         map=MapInfo(mode=info.map_mode, bounds=info.map_bounds()),
-        suggested_questions=suggested_questions(info),
+        suggested_questions=suggested_questions(info), live=info.extra.get("live"),
     )  # fmt: skip
 
 

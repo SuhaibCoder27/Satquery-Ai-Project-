@@ -9,6 +9,10 @@ A **local LLM router** (Ollama) plans which specialist tools to run, the tools p
 **composer** writes one answer that only uses numbers returned by tools. Everything runs on `localhost`,
 for free, and offline after setup.
 
+**Optional online mode (Live data):** draw a box on a map, fetch the latest cloud-free Sentinel-2 / Sentinel-1 window
+(only your box is downloaded), compare two dates, and set up watch areas with alert rules. Without internet the rest of the
+app works exactly as before.
+
 Based on *Remote Sensing ChatGPT* (Guo et al., IGARSS 2024), with a fully local router, specialist
 detection/segmentation/spectral/change/SAR tools, and evaluation on an Indian test set.
 
@@ -51,6 +55,7 @@ See `docs/USER_GUIDE.md` for providing your own public sample images.
 ## Configuration
 Copy `.env.example` to `.env`. Useful settings: `SATQUERY_PROFILE` (`auto|lite|gpu`),
 `SATQUERY_OLLAMA_MODEL` (`qwen2.5:1.5b`, `qwen2.5:3b`, `qwen2.5:7b`), `SATQUERY_DEMO_MODE`.
+Live data: `SATQUERY_LIVE_ENABLED`, `SATQUERY_LIVE_MAX_AREA_KM2` (400), `SATQUERY_LIVE_SCHEDULER_ENABLED`, `SATQUERY_LIVE_CHECK_INTERVAL_H` (24).
 
 ## Tests and quality
 ```powershell

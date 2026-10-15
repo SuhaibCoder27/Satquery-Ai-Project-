@@ -14,6 +14,7 @@ os.environ["SATQUERY_PROFILE"] = "lite"
 os.environ["SATQUERY_USE_LLM_ROUTER"] = "false"
 os.environ["SATQUERY_USE_LLM_COMPOSER"] = "false"
 os.environ["SATQUERY_DEMO_MODE"] = "false"
+os.environ["SATQUERY_LIVE_SCHEDULER_ENABLED"] = "false"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

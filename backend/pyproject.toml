@@ -21,6 +21,8 @@ dependencies = [
     "scipy>=1.11",
     "reportlab>=4.1",
     "matplotlib>=3.8",
+    "pystac-client>=0.8",  # optional online mode: STAC search
+    "planetary-computer>=1.0",  # optional online mode: signed Sentinel-1 URLs
 ]
 
 [project.optional-dependencies]

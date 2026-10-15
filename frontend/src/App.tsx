@@ -5,13 +5,17 @@ import About from "./pages/About";
 import Analyse from "./pages/Analyse";
 import Evaluation from "./pages/Evaluation";
 import History from "./pages/History";
+import Live from "./pages/Live";
 import ModelStatus from "./pages/ModelStatus";
+import Watch from "./pages/Watch";
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Analyse />} />
+        <Route path="live" element={<Live />} />
+        <Route path="watch" element={<Watch />} />
         <Route path="history" element={<History />} />
         <Route path="models" element={<ModelStatus />} />
         <Route path="evaluation" element={<Evaluation />} />

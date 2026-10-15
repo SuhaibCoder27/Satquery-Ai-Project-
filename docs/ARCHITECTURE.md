@@ -42,6 +42,7 @@ flowchart LR
 | Composer | `backend/app/composer` | LLM answer from tool results only; incremental number guard; deterministic template fallback and sources footer |
 | Orchestrator | `backend/app/core/orchestrator.py` | One turn = route -> execute -> compose; persists everything; emits the stream events |
 | API | `backend/app/api` | images, chat (SSE), sessions, overlays, models, samples, reports, evaluation |
+| Live (optional) | `backend/app/live` | STAC search, bbox-only COG window reads, cloud check from the scene classification layer, window cache, date comparison, watch areas + daily scheduler. Never imported by the offline pipeline |
 | UI | `frontend/src` | Map-first workstation, trace panel, history, model status, evaluation dashboard |
 
 ## Data flow of one question
@@ -60,6 +61,20 @@ flowchart LR
 * **Honest limits.** Each `ToolResult` carries `limitations` (coarse resolution for detection, pretrained models, non-georeferenced input), which are shown in the trace and cited in answers.
 * **Overlay coordinates.** Georeferenced images use WGS84 lon/lat and Leaflet's EPSG:3857; plain images use an image CRS `[x, height - y]` with `CRS.Simple`.
 * **Large images.** Detection runs on overlapped 1024 px tiles with box merging (oriented-box NMS, edge-cut removal); segmentation on 512 px tiles with core-region stitching; spectral/change/flood statistics are computed tile by tile at full resolution.
+
+## Live satellite data (optional online mode)
+
+```
+Live tab -> /api/live/search -> pystac-client -> Element84 Earth Search (Sentinel-2 L2A) / Planetary Computer (Sentinel-1 RTC)
+         -> /api/live/fetch  -> scene id re-resolved on the server -> rasterio WarpedVRT reads ONLY the box
+                              -> 5-band (B02,B03,B04,B08,B11) or 2-band (VV,VH) GeoTIFF -> ImageStore -> normal tools
+```
+* **Asset names** were checked against fetched STAC items: Sentinel-2 `blue, green, red, nir` (10 m), `swir16`, `scl` (20 m), `thumbnail`; Sentinel-1 RTC `vv, vh` (linear gamma0 power, URLs signed with the `planetary-computer` package). All bands are warped onto one 10 m UTM grid snapped to multiples of 10 m, so two dates of the same box are pixel-aligned and the existing change/flood tools work unchanged.
+* **Clouds** are measured inside the box from the scene classification layer (classes 3, 8, 9, 10 over valid pixels), not taken from the whole-tile figure; "Latest image" walks scenes newest-first until one passes. Radar has no cloud filter.
+* **Cache**: window GeoTIFF + stats under `data/cache/live/`, keyed by scene and grid; repeats (even after the image record is deleted) download nothing.
+* **Safety**: clients send scene ids, never URLs (no server-side request forgery); box area is capped (`SATQUERY_LIVE_MAX_AREA_KM2`, default 400); one watch analysis at a time.
+* **Watch areas**: tables `watch_areas` and `watch_checks`. An asyncio task started in the app lifespan polls every 30 min and checks watches whose last check is older than `SATQUERY_LIVE_CHECK_INTERVAL_H` (24). A check finds scenes newer than the last one, takes the first clear one, runs `spectral_index`, and compares its hectares with the stored baseline scene. The percentage change is plain arithmetic on two tool numbers; the rule decides alert or not. Offline or API failures are logged and retried; they never crash the app.
+* Disable everything with `SATQUERY_LIVE_ENABLED=false`; disable only the scheduler with `SATQUERY_LIVE_SCHEDULER_ENABLED=false`.
 
 ## Tool contract
 

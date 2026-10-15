@@ -88,3 +88,44 @@ class OverlayRecord(SQLModel, table=True):
     path: str
     meta: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class WatchArea(SQLModel, table=True):
+    """A saved box plus an alert rule that the daily scheduler evaluates on every new Sentinel-2 scene."""
+
+    __tablename__ = "watch_areas"
+
+    id: str = Field(primary_key=True)
+    name: str
+    bbox: list[float] = Field(default_factory=list, sa_column=Column(JSON))  # [w, s, e, n]
+    index: str = "ndwi"  # ndvi | ndwi | ndbi
+    direction: str = "increase"  # increase | decrease | either
+    threshold_pct: float = 20.0  # alert when the area changes by more than this vs the baseline
+    max_cloud: float = 20.0
+    enabled: bool = True
+    created_at: datetime = Field(default_factory=utcnow)
+    last_checked_at: datetime | None = None
+    last_scene_id: str | None = None
+    last_scene_date: str | None = None
+    last_status: str = "never checked"
+    last_error: str | None = None
+    baseline: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))  # value_ha, scene_id, date
+
+
+class WatchCheck(SQLModel, table=True):
+    __tablename__ = "watch_checks"
+
+    id: str = Field(primary_key=True)
+    watch_id: str = Field(foreign_key="watch_areas.id", index=True)
+    scene_id: str
+    scene_date: str
+    value_ha: float | None = None
+    baseline_ha: float | None = None
+    change_pct: float | None = None
+    triggered: bool = False
+    acknowledged: bool = False
+    message: str = ""
+    image_id: str | None = None
+    overlays: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    metrics: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=utcnow)

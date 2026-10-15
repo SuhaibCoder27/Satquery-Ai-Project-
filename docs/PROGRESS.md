@@ -63,3 +63,11 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - `scripts/prepare_demo.{ps1,py}` for demo set-up/warm-up; frontend `ErrorBoundary`; hardening fixes in orchestrator, executor, fallback router, loader and segment tool, with new tests (`test_demo_paths.py`, `test_evaluation.py`).
 - Gates: pytest 150 passed, mypy clean, ruff clean (notebooks excluded), tsc/eslint clean, vitest 9 passed.
 - Still open: visual check of the UI in a browser; running the training notebooks; India test-set evaluation.
+
+## Phase 8 - Live satellite data, optional online mode (done)
+- `backend/app/live/`: STAC search (Element84 Earth Search Sentinel-2 L2A, Planetary Computer Sentinel-1 RTC via `pystac-client`; asset names `blue/green/red/nir/swir16/scl` and `vv/vh` verified against fetched items), bbox-only window reads from cloud-optimised GeoTIFFs (rasterio `WarpedVRT` onto a 10 m UTM grid, bands read in parallel), stacked B02/B03/B04/B08/B11 or VV/VH GeoTIFF saved in the image store with scene id, date, cloud and catalogue in metadata, in-box cloud % from the SCL layer, on-disk window cache, latest-clear-scene search, two-date compare (`detect_change`; Sentinel-1 uses `map_flood_sar`), watch areas (rule + baseline + alerts) and a daily asyncio scheduler.
+- API: `/api/live/{status,search,fetch,compare,watch,alerts}`; clear errors for offline (503), no cloud-free scene, area too large, partial coverage. Clients send scene ids, never URLs.
+- Frontend: "Live data" tab (draw-box tool, dates, cloud slider, scene list with thumbnails, Latest image, Compare, Watch this area) and "Watch areas" page; alert badge in the header.
+- Tests: 24 new backend tests with a mocked STAC catalogue serving local GeoTIFFs (no network), 4 new vitest tests.
+- Manual check against the real catalogues (not part of the automated suite): search, Sentinel-2 and Sentinel-1 fetches, repeat from cache, a watch baseline check on a 2 km box near Bengaluru all worked. First Sentinel-2 download of a 2 km box took roughly 20 s after parallelising band reads (about 67 s before); Sentinel-1 about 10 s.
+- Not verified: the Live and Watch pages have only been type-checked, linted and built, not looked at in a browser (the Chrome extension is not connected); the daily scheduler has not been observed over a real 24 h period.

@@ -45,6 +45,13 @@ Type a question or click a suggestion. Examples:
   A *template answer* means the LLM was unavailable or wrote a number no tool produced.
 
 ## 5. Pages
+* **Live data** (needs internet): choose Sentinel-2 (optical) or Sentinel-1 (radar, sees through clouds), press **Draw box on map** and drag a rectangle (max about 20 x 20 km), set the date range and the cloud slider.
+  * **Latest image** downloads only your box from the newest scene that is clear *inside the box* and shows it; **Analyse this image** opens it in the normal Analyse page, where every tool and question works.
+  * **List scenes in date range** shows scenes with thumbnails, dates and cloud; **Use** downloads that one.
+  * **Compare latest with this date** fetches the latest and the scene nearest your chosen past date and runs change detection (Sentinel-1: flood mapping with the earlier scene as reference); **Open in Analyse** lets you ask follow-up questions with the before/after swipe.
+  * **Watch this area** saves the box with a rule such as "alert if water area (NDWI) grows by more than 20%".
+  * Messages tell you when you are offline, when no cloud-free scene exists (try a higher cloud limit or Sentinel-1), or when the box is too large. Repeat requests are served from a local cache. The background map uses OpenStreetMap tiles, which also need internet.
+* **Watch areas**: alerts at the top (dismiss when handled), each area's baseline, last scene, status and history, **Check now**, pause, reset baseline, delete. The app checks once a day *while it is running*; a badge in the header shows open alerts.
 * **History**: reopen a conversation, export a **PDF report** (question, answer, evidence image, tool table with timings and model versions), delete.
 * **Model status**: loaded models, device, pretrained vs fine-tuned, latency, Ollama status, tool list; "Load all models now" warms them up.
 * **Evaluation**: charts of the results written by `evaluation/scripts` (empty until you run them).
@@ -60,6 +67,9 @@ Type a question or click a suggestion. Examples:
 | "Flood mapping needs a Sentinel-1 SAR image" | upload a VV/VH GeoTIFF or open the SAR sample |
 | Upload rejected (413) | file larger than `SATQUERY_MAX_UPLOAD_MB` (default 200) |
 | Detection/segmentation errors about missing packages | install the ML extras: `.\scripts\setup.ps1 -WithML` and `.\scripts\download_models.ps1` |
+| Live data: "You are probably offline" | no internet or the catalogue is down; everything else still works offline |
+| Live data: "No scene ... less than X% cloud" | raise the cloud slider, widen the dates, or use Sentinel-1 |
+| Live data: box too large | draw a smaller box (limit `SATQUERY_LIVE_MAX_AREA_KM2`) |
 | Slow on CPU | try `SATQUERY_OLLAMA_MODEL=qwen2.5:1.5b`, or smaller images |
 
 ## 7. Evaluation (for the report)

@@ -21,6 +21,7 @@ export interface ImageInfo {
   preview_url: string;
   map: MapInfo;
   suggested_questions: string[];
+  live?: LiveProvenance | null;
 }
 
 export interface LegendItem {
@@ -187,3 +188,104 @@ export interface EvalResults {
 }
 
 export type SseEvent = { event: string; data: Record<string, unknown> };
+
+// ---- live satellite data (optional online mode) ----------------------------------------
+
+export type LiveSource = "sentinel-2" | "sentinel-1";
+export type BBox = { west: number; south: number; east: number; north: number };
+
+export interface LiveProvenance {
+  source: LiveSource;
+  scene_id: string;
+  date: string;
+  datetime: string;
+  platform: string | null;
+  orbit_state: string | null;
+  cloud_cover_scene: number | null;
+  cloud_pct_bbox: number | null;
+  valid_pct_bbox: number;
+  catalogue: string;
+  bbox: number[];
+}
+
+export interface LiveStatus {
+  enabled: boolean;
+  max_area_km2: number;
+  catalogues: Record<string, string>;
+  scheduler: boolean;
+  check_interval_h: number;
+  pixel_size_m: number;
+}
+
+export interface LiveScene {
+  id: string;
+  source: LiveSource;
+  datetime: string;
+  date: string;
+  cloud_cover: number | null;
+  thumbnail_url: string | null;
+  platform: string | null;
+  orbit_state: string | null;
+}
+
+export interface LiveFetch {
+  image: ImageInfo;
+  scene: LiveScene;
+  cloud_pct_bbox: number | null;
+  valid_pct_bbox: number;
+  from_cache: boolean;
+  skipped: { scene_id: string; date: string; reason: string }[];
+}
+
+export interface LiveCompare {
+  session_id: string;
+  after: ImageInfo;
+  before: ImageInfo;
+  after_scene: LiveScene;
+  before_scene: LiveScene;
+  tool: string;
+  summary: string;
+  metrics: Record<string, unknown>;
+  overlays: OverlayInfo[];
+  limitations: string[];
+  model_name: string;
+  model_version: string;
+  used_finetuned: boolean;
+  latency_ms: number;
+  skipped: { scene_id: string; date: string; reason: string }[];
+}
+
+export interface WatchArea {
+  id: string;
+  name: string;
+  bbox: number[];
+  index: "ndvi" | "ndwi" | "ndbi";
+  direction: "increase" | "decrease" | "either";
+  threshold_pct: number;
+  max_cloud: number;
+  enabled: boolean;
+  rule: string;
+  created_at: string;
+  last_checked_at: string | null;
+  last_scene_date: string | null;
+  last_status: string;
+  last_error: string | null;
+  baseline: { value_ha: number; scene_id: string; date: string; image_id: string } | null;
+}
+
+export interface WatchCheck {
+  id: string;
+  watch_id: string;
+  watch_name: string | null;
+  scene_id: string;
+  scene_date: string;
+  value_ha: number | null;
+  baseline_ha: number | null;
+  change_pct: number | null;
+  triggered: boolean;
+  acknowledged: boolean;
+  message: string;
+  image_id: string | null;
+  created_at: string;
+  overlays: OverlayInfo[];
+}

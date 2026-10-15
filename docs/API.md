@@ -56,6 +56,28 @@ Provide `image_id` to start a session or `session_id` to continue one. Response 
 | GET | `/api/evaluation/charts/{name}` | chart PNG |
 | GET | `/health` | liveness, profile, version |
 
+## Live satellite data (optional online mode)
+Needs internet; every other endpoint works offline. Errors use the usual envelope with codes `offline` (503),
+`area_too_large` (422), `no_scenes` (404), `no_cloud_free_scene` (404), `partial_coverage` (422),
+`invalid_live_request` (422), `live_disabled` (403). Boxes are WGS84 `{west, south, east, north}`; `source` is
+`sentinel-2` or `sentinel-1`.
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/api/live/status` | enabled, max box area, catalogue URLs, scheduler (no network call) |
+| POST | `/api/live/search` | `{source, bbox, start?, end?, max_cloud, limit}` -> scenes newest first (id, date, scene cloud %, thumbnail URL). Asset URLs are never returned |
+| POST | `/api/live/fetch` | `{source, bbox, scene_id?, end?, max_cloud}`; without `scene_id` = latest scene that is clear **inside the box**. Downloads only the box, returns the registered image, `cloud_pct_bbox`, `valid_pct_bbox`, `from_cache`, and any newer scenes skipped (with the reason) |
+| POST | `/api/live/compare` | `{source, bbox, before_date or before_scene_id, after_scene_id?, max_cloud, index}` -> fetches both dates on the same 10 m grid, runs `detect_change` (Sentinel-2) or `map_flood_sar` with the earlier image as pre-flood reference (Sentinel-1); returns the tool result, overlays and a chat `session_id` holding both images |
+| GET, POST | `/api/live/watch` | list / create watch areas `{name, bbox, index: ndvi/ndwi/ndbi, direction: increase/decrease/either, threshold_pct, max_cloud}` |
+| PATCH, DELETE | `/api/live/watch/{id}` | edit (name, direction, threshold, cloud, enabled) / delete with history |
+| POST | `/api/live/watch/{id}/check` | check now (the scheduler does this daily) -> `{watch, check}`; `check` is null when there is no new or no clear scene |
+| POST | `/api/live/watch/{id}/reset-baseline` | next clear scene becomes the reference |
+| GET | `/api/live/watch/{id}/checks` | history |
+| GET, POST | `/api/live/alerts`, `/api/live/alerts/{check_id}/ack` | unacknowledged triggered checks / dismiss one |
+
+Image objects fetched this way carry a `live` field: source, scene id, acquisition date, platform, scene and in-box
+cloud %, coverage, catalogue, bbox.
+
 ## Example
 ```bash
 curl -N -X POST http://127.0.0.1:8000/api/chat -H "Content-Type: application/json" \

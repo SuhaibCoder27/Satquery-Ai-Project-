@@ -2,14 +2,22 @@ import type { FeatureCollection } from "geojson";
 
 import { SseBuffer } from "./lib/sse";
 import type {
+  BBox,
   EvalResults,
   ImageInfo,
+  LiveCompare,
+  LiveFetch,
+  LiveScene,
+  LiveSource,
+  LiveStatus,
   ModelStatus,
   SampleOpen,
   SampleSlot,
   SessionDetail,
   SessionSummary,
   SseEvent,
+  WatchArea,
+  WatchCheck,
 } from "./types";
 
 export class ApiError extends Error {
@@ -43,6 +51,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await r.json()) as T;
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 export const api = {
   uploadImage(file: File): Promise<ImageInfo> {
     const fd = new FormData();
@@ -62,6 +76,25 @@ export const api = {
       body: "{}",
     }),
   evaluation: () => request<EvalResults>("/api/evaluation/results"),
+  liveStatus: () => request<LiveStatus>("/api/live/status"),
+  liveSearch: (b: { source: LiveSource; bbox: BBox; start: string; end: string; max_cloud: number }) =>
+    request<{ scenes: LiveScene[]; count: number; area_km2: number }>("/api/live/search", json("POST", b)),
+  liveFetch: (b: { source: LiveSource; bbox: BBox; scene_id?: string; end?: string; max_cloud: number }) =>
+    request<LiveFetch>("/api/live/fetch", json("POST", b)),
+  liveCompare: (b: { source: LiveSource; bbox: BBox; before_date: string; max_cloud: number; index?: string; before_scene_id?: string }) =>
+    request<LiveCompare>("/api/live/compare", json("POST", b)),
+  watches: () => request<WatchArea[]>("/api/live/watch"),
+  createWatch: (b: { name: string; bbox: BBox; index: string; direction: string; threshold_pct: number; max_cloud: number }) =>
+    request<WatchArea>("/api/live/watch", json("POST", b)),
+  patchWatch: (id: string, b: Partial<Pick<WatchArea, "name" | "direction" | "threshold_pct" | "max_cloud" | "enabled">>) =>
+    request<WatchArea>(`/api/live/watch/${id}`, json("PATCH", b)),
+  deleteWatch: (id: string) => request<void>(`/api/live/watch/${id}`, { method: "DELETE" }),
+  checkWatch: (id: string) =>
+    request<{ watch: WatchArea; check: WatchCheck | null }>(`/api/live/watch/${id}/check`, { method: "POST" }),
+  resetBaseline: (id: string) => request<WatchArea>(`/api/live/watch/${id}/reset-baseline`, { method: "POST" }),
+  watchChecks: (id: string) => request<WatchCheck[]>(`/api/live/watch/${id}/checks`),
+  alerts: () => request<WatchCheck[]>("/api/live/alerts"),
+  ackAlert: (id: string) => request<void>(`/api/live/alerts/${id}/ack`, { method: "POST" }),
   geojson: (url: string) => request<FeatureCollection>(url),
   async report(sessionId: string): Promise<Blob> {
     const r = await fetch(`/api/reports/${sessionId}`, { method: "POST" });

@@ -8,6 +8,8 @@ import { Badge } from "./ui";
 
 const NAV = [
   { to: "/", label: "Analyse", end: true },
+  { to: "/live", label: "Live data" },
+  { to: "/watch", label: "Watch areas" },
   { to: "/history", label: "History" },
   { to: "/models", label: "Model status" },
   { to: "/evaluation", label: "Evaluation" },
@@ -54,6 +56,33 @@ function StatusChips() {
   );
 }
 
+/** Count of unacknowledged watch-area alerts; silent when the backend or live mode is unavailable. */
+function AlertBadge() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .alerts()
+        .then((a) => alive && setN(a.length))
+        .catch(() => alive && setN(0));
+    void load();
+    const t = setInterval(load, 60000);
+    window.addEventListener("satquery-alerts-changed", load);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      window.removeEventListener("satquery-alerts-changed", load);
+    };
+  }, []);
+  if (!n) return null;
+  return (
+    <NavLink to="/watch" className="rounded-full border border-warn/50 bg-warn/10 px-2 py-0.5 text-xs font-medium text-warn" aria-label={`${n} watch area alerts`}>
+      {n} alert{n === 1 ? "" : "s"}
+    </NavLink>
+  );
+}
+
 export default function Layout() {
   const { theme, toggleTheme } = useStore();
   return (
@@ -78,6 +107,7 @@ export default function Layout() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-3">
+          <AlertBadge />
           <StatusChips />
           <button className="btn px-2" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
             {theme === "dark" ? "☀ Light" : "☾ Dark"}

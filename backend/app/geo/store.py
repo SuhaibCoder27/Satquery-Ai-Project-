@@ -92,6 +92,16 @@ class ImageStore:
             rows = s.exec(select(ImageRecord).order_by(ImageRecord.created_at.desc()).limit(limit)).all()  # type: ignore[attr-defined]
             return [_from_record(r) for r in rows]
 
+    def update_meta(self, image_id: str, **fields: object) -> None:
+        """Merge extra fields (e.g. ``live`` scene provenance) into the stored metadata."""
+        with session_scope() as s:
+            r = s.get(ImageRecord, image_id)
+            if r is None:
+                return
+            r.meta = {**(r.meta or {}), **fields}
+            s.add(r)
+            s.commit()
+
     def find_sample(self, filename: str) -> ImageInfo | None:
         from sqlmodel import select
 
