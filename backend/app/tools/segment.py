@@ -61,8 +61,10 @@ def _load() -> LoadedModel:
     else:
         mid = get_settings().segformer_pretrained
         use_offline_hub_if_cached(mid)
-        model = SegformerForSemanticSegmentation.from_pretrained(mid, dtype=torch.float32)
-        proc = SegformerImageProcessor.from_pretrained(mid)
+        rev = get_settings().segformer_revision
+        pin: dict[str, Any] = {"revision": rev} if rev else {}  # optional, see verify_models
+        model = SegformerForSemanticSegmentation.from_pretrained(mid, dtype=torch.float32, **pin)
+        proc = SegformerImageProcessor.from_pretrained(mid, **pin)
         lut = _ade_lookup({int(k): v for k, v in (model.config.id2label or {}).items()})
         name, finetuned = f"SegFormer ({mid}, ADE20K mapped to LoveDA)", False
     model.to(dev).eval()  # type: ignore[arg-type]

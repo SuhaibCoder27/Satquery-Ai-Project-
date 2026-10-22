@@ -65,6 +65,7 @@ def register_model() -> None:
 
 class ChangeTool(Tool):
     name = "detect_change"
+    uses_band_names = True
     description = (
         "Compare TWO images of the same area (before vs after) and map what changed: new construction / urban growth, "
         "vegetation loss, water gain or loss, land-use change. Returns a change map and the changed area. "

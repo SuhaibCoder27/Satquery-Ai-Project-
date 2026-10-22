@@ -26,7 +26,9 @@ def _remember(scene: Scene) -> None:
 
 def _catalogue(source: Source) -> tuple[str, str]:
     s = get_settings()
-    return (s.live_s2_stac_url, S2_COLLECTION) if source == "sentinel-2" else (s.live_s1_stac_url, S1_COLLECTION)
+    return (
+        (s.live_s2_stac_url, S2_COLLECTION) if source == "sentinel-2" else (s.live_s1_stac_url, S1_COLLECTION)
+    )
 
 
 def _open_client(url: str) -> Any:
@@ -43,7 +45,14 @@ def is_network_error(exc: BaseException) -> bool:
     if isinstance(exc, (FileNotFoundError, PermissionError)):
         return False
     return isinstance(
-        exc, (requests.exceptions.ConnectionError, requests.exceptions.Timeout, socket.gaierror, TimeoutError, OSError)
+        exc,
+        (
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout,
+            socket.gaierror,
+            TimeoutError,
+            OSError,
+        ),
     )
 
 
@@ -139,7 +148,9 @@ def get_scene(source: Source, scene_id: str) -> Scene:
     return scene
 
 
-def nearest_scenes(source: Source, bbox: BBox, target: str, window_days: int, max_cloud: float) -> list[Scene]:
+def nearest_scenes(
+    source: Source, bbox: BBox, target: str, window_days: int, max_cloud: float
+) -> list[Scene]:
     """Candidates within +-``window_days`` of ``target``, closest first."""
     t = parse_date(target, "date")
     scenes = search_scenes(

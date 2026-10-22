@@ -69,7 +69,9 @@ def grid_for_bbox(b: BBox, max_area_km2: float) -> Grid:
     zone = int((lon + 180) // 6) + 1
     epsg = (32600 if (b.south + b.north) / 2 >= 0 else 32700) + min(max(zone, 1), 60)
     crs = f"EPSG:{epsg}"
-    minx, miny, maxx, maxy = transform_bounds("EPSG:4326", crs, b.west, b.south, b.east, b.north, densify_pts=21)
+    minx, miny, maxx, maxy = transform_bounds(
+        "EPSG:4326", crs, b.west, b.south, b.east, b.north, densify_pts=21
+    )
     west = math.floor(minx / RESOLUTION_M) * RESOLUTION_M
     north = math.ceil(maxy / RESOLUTION_M) * RESOLUTION_M
     width = math.ceil((maxx - west) / RESOLUTION_M)
@@ -108,5 +110,7 @@ def read_window(
     except Exception as exc:
         if is_network_error(exc):
             raise OfflineError("while reading the image window") from exc
-        raise LiveError(502, "read_failed", f"Could not read the image window from the archive: {exc}") from exc
+        raise LiveError(
+            502, "read_failed", f"Could not read the image window from the archive: {exc}"
+        ) from exc
     return arr

@@ -31,6 +31,7 @@ _HIST_BINS = 400
 
 class SpectralIndexTool(Tool):
     name = "spectral_index"
+    uses_band_names = True
     description = (
         "Compute a spectral index on a multispectral Sentinel-2 image. NDVI = vegetation / crop health / greenness, "
         "NDWI = open water, lakes, rivers, NDBI = built-up and urban area. Returns a heatmap, the area above a "

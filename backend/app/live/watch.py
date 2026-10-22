@@ -45,7 +45,9 @@ def validate_rule(index: str, direction: str, threshold_pct: float) -> None:
         raise InvalidRequest("The change threshold must be a percentage between 0 and 1000.")
 
 
-def create_watch(name: str, bbox: BBox, index: str, direction: str, threshold_pct: float, max_cloud: float) -> WatchArea:
+def create_watch(
+    name: str, bbox: BBox, index: str, direction: str, threshold_pct: float, max_cloud: float
+) -> WatchArea:
     validate_rule(index, direction, threshold_pct)
     make_grid(bbox)  # size / validity check
     w = WatchArea(
@@ -128,7 +130,9 @@ def acknowledge(check_id: str) -> bool:
     return True
 
 
-def evaluate(index: str, direction: str, threshold_pct: float, value: float, baseline: float) -> tuple[bool, float | None, str]:
+def evaluate(
+    index: str, direction: str, threshold_pct: float, value: float, baseline: float
+) -> tuple[bool, float | None, str]:
     """Apply the rule. Returns (triggered, change_pct, message). Pure function: numbers in, numbers out."""
     if baseline <= 0:
         pct = None
@@ -143,7 +147,9 @@ def evaluate(index: str, direction: str, threshold_pct: float, value: float, bas
         trig = -pct > threshold_pct
     else:
         trig = abs(pct) > threshold_pct
-    msg = f"{TARGET[index].capitalize()} area is {value:.1f} ha vs {baseline:.1f} ha at baseline ({pct:+.1f}%)."
+    msg = (
+        f"{TARGET[index].capitalize()} area is {value:.1f} ha vs {baseline:.1f} ha at baseline ({pct:+.1f}%)."
+    )
     return trig, round(pct, 1), msg
 
 
@@ -169,16 +175,31 @@ def check_watch(watch_id: str) -> WatchCheck | None:
             grid = make_grid(bbox)
             today = datetime.now(UTC).date()
             scenes = stac.search_scenes(
-                "sentinel-2", bbox, (today - timedelta(days=LOOKBACK_DAYS)).isoformat(), today.isoformat(), 100.0, 20
+                "sentinel-2",
+                bbox,
+                (today - timedelta(days=LOOKBACK_DAYS)).isoformat(),
+                today.isoformat(),
+                100.0,
+                20,
             )
             fresh = [s for s in scenes if not w.last_scene_date or s.date > w.last_scene_date]
             if not fresh:
-                _save_status(w.id, last_checked_at=utcnow(), last_error=None, last_status="no new scene since the last check")
+                _save_status(
+                    w.id,
+                    last_checked_at=utcnow(),
+                    last_error=None,
+                    last_status="no new scene since the last check",
+                )
                 return None
             try:
                 res = first_usable(fresh, bbox, grid, w.max_cloud)
             except (NoCloudFree, NoScenes) as exc:
-                _save_status(w.id, last_checked_at=utcnow(), last_error=None, last_status=f"new scene(s) too cloudy: {exc.message}")
+                _save_status(
+                    w.id,
+                    last_checked_at=utcnow(),
+                    last_error=None,
+                    last_status=f"new scene(s) too cloudy: {exc.message}",
+                )
                 return None
             live = res.live
             tool_res = get_registry().get("spectral_index").run(live.image.id, index=w.index)
@@ -194,8 +215,17 @@ def check_watch(watch_id: str) -> WatchCheck | None:
 
         base = w.baseline
         if base is None:
-            baseline = {"value_ha": value, "scene_id": live.scene.id, "date": live.scene.date, "image_id": live.image.id}
-            trig, pct, msg = False, None, f"Baseline set: {TARGET[w.index]} area {value:.1f} ha on {live.scene.date}."
+            baseline = {
+                "value_ha": value,
+                "scene_id": live.scene.id,
+                "date": live.scene.date,
+                "image_id": live.image.id,
+            }
+            trig, pct, msg = (
+                False,
+                None,
+                f"Baseline set: {TARGET[w.index]} area {value:.1f} ha on {live.scene.date}.",
+            )
             base_ha: float | None = None
         else:
             baseline = base

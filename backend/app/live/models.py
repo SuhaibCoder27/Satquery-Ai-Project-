@@ -9,7 +9,13 @@ from pydantic import BaseModel, Field
 Source = Literal["sentinel-2", "sentinel-1"]
 
 # Band roles we stack (order = band order in the saved GeoTIFF) and the STAC asset that supplies each.
-S2_STACK: list[tuple[str, str]] = [("B02", "blue"), ("B03", "green"), ("B04", "red"), ("B08", "nir"), ("B11", "swir16")]
+S2_STACK: list[tuple[str, str]] = [
+    ("B02", "blue"),
+    ("B03", "green"),
+    ("B04", "red"),
+    ("B08", "nir"),
+    ("B11", "swir16"),
+]
 S1_STACK: list[tuple[str, str]] = [("VV", "vv"), ("VH", "vh")]
 S2_COLLECTION = "sentinel-2-l2a"
 S1_COLLECTION = "sentinel-1-rtc"

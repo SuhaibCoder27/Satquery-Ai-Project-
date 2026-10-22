@@ -64,7 +64,7 @@ def chat(req: ChatRequest) -> StreamingResponse:
         try:
             session_id = create_session(req.image_id, req.before_image_id).id
         except ImageError as exc:
-            raise NotFound("Image", str(exc)) from exc
+            raise APIError(404, "not_found", str(exc)) from exc
     return StreamingResponse(
         sse(run_turn(session_id, question)),
         media_type="text/event-stream",

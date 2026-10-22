@@ -79,8 +79,11 @@ def _load() -> LoadedModel:
     try:
         from transformers import AutoProcessor, Florence2ForConditionalGeneration
 
-        proc = AutoProcessor.from_pretrained(s.florence_model)
-        model = Florence2ForConditionalGeneration.from_pretrained(s.florence_model, dtype=dtype)
+        pin: dict[str, Any] = (
+            {"revision": s.florence_revision} if s.florence_revision else {}
+        )  # optional, see verify_models
+        proc = AutoProcessor.from_pretrained(s.florence_model, **pin)
+        model = Florence2ForConditionalGeneration.from_pretrained(s.florence_model, dtype=dtype, **pin)
     except Exception:  # older transformers: original remote-code checkpoint
         from transformers import AutoModelForCausalLM, AutoProcessor
 

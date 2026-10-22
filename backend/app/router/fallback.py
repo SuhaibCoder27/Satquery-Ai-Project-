@@ -66,6 +66,25 @@ _OBJECT_WORDS = sorted(OBJECT_SYNONYMS, key=len, reverse=True)
 _OBJECT_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in _OBJECT_WORDS) + r")\b", re.I)
 
 
+_CONF = re.compile(
+    r"\b(?:confidence|conf|certainty|score)\b\D{0,25}?(\d*\.\d+|\d{1,3}\s?%|[01])(?![\d.])", re.I
+)
+
+
+def _confidence_in(text: str) -> float | None:
+    """A confidence threshold the user stated ("confidence above 0.9", "at least 60% confidence")."""
+    m = _CONF.search(text)
+    if m is None:
+        m2 = re.search(r"(\d{1,3})\s?%\s+(?:confidence|certain\w*)", text, re.I)
+        if m2 is None:
+            return None
+        raw = m2.group(1) + "%"
+    else:
+        raw = m.group(1)
+    value = float(raw.rstrip("% ").strip()) / (100.0 if raw.endswith("%") else 1.0)
+    return value if 0.0 < value < 1.0 else None
+
+
 def _objects_in(text: str) -> list[str]:
     out: list[str] = []
     for m in _OBJECT_RE.finditer(text):
@@ -125,7 +144,7 @@ def _intents(clause: str, full: str, ctx: RouteContext) -> list[ToolCall]:
         return calls
 
     if objs and (_COUNT.search(clause) or _DETECT_VERB.search(clause)):
-        add("detect_objects", classes=objs)
+        add("detect_objects", classes=objs, confidence=_confidence_in(full))
         return calls
 
     if not objs and (
@@ -140,7 +159,7 @@ def _intents(clause: str, full: str, ctx: RouteContext) -> list[ToolCall]:
         return calls
 
     if objs:
-        add("detect_objects", classes=objs)
+        add("detect_objects", classes=objs, confidence=_confidence_in(full))
         return calls
 
     if _DESCRIBE.search(clause):

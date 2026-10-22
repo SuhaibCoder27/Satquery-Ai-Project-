@@ -28,11 +28,11 @@ def download_yolo(names: list[str]) -> None:
         os.chdir(cwd)
 
 
-def download_hf(model_id: str) -> None:
+def download_hf(model_id: str, revision: str | None = None) -> None:
     from huggingface_hub import snapshot_download
 
-    print(f"Downloading {model_id} ...")
-    snapshot_download(model_id)
+    print(f"Downloading {model_id}" + (f" @ {revision}" if revision else "") + " ...")
+    snapshot_download(model_id, revision=revision)
 
 
 def main() -> int:
@@ -45,8 +45,8 @@ def main() -> int:
     ok = True
     for name, fn in (
         ("yolo", lambda: download_yolo([s.yolo_lite_weights] + ([s.yolo_gpu_weights] if a.gpu else []))),
-        ("florence", lambda: download_hf(s.florence_model)),
-        ("segformer", lambda: download_hf(s.segformer_pretrained)),
+        ("florence", lambda: download_hf(s.florence_model, s.florence_revision)),
+        ("segformer", lambda: download_hf(s.segformer_pretrained, s.segformer_revision)),
     ):
         if name in todo:
             try:
@@ -54,6 +54,8 @@ def main() -> int:
             except Exception as exc:  # keep going; report at the end
                 ok = False
                 print(f"FAILED {name}: {exc}", file=sys.stderr)
+    if ok:
+        print("Record what was downloaded with:  python -m app.scripts.verify_models --write")
     print(
         "Done."
         if ok

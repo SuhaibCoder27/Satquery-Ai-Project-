@@ -71,3 +71,20 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - Tests: 24 new backend tests with a mocked STAC catalogue serving local GeoTIFFs (no network), 4 new vitest tests.
 - Manual check against the real catalogues (not part of the automated suite): search, Sentinel-2 and Sentinel-1 fetches, repeat from cache, a watch baseline check on a 2 km box near Bengaluru all worked. First Sentinel-2 download of a 2 km box took roughly 20 s after parallelising band reads (about 67 s before); Sentinel-1 about 10 s.
 - Not verified: the Live and Watch pages have only been type-checked, linted and built, not looked at in a browser (the Chrome extension is not connected); the daily scheduler has not been observed over a real 24 h period.
+
+## Phase 9 - Repository audit and hardening (done)
+- Full audit in `docs/PROJECT_AUDIT.md`; every command and result in `docs/VALIDATION_REPORT.md`; sample status in `docs/SAMPLE_MANIFEST.md`.
+- Baseline found green except `ruff format --check` (10 files failed although earlier notes said ruff was clean); formatted.
+- Fixed: raw exception text in the SSE `error` event and stored turns; file paths in image-read errors; no decoded-pixel cap (decompression bomb); rotated / south-up / skewed GeoTIFFs mis-sized and drifting overlays (now image-coordinate map mode, correct pixel size); undisclosed guessed band names (now a limitation on spectral/change/flood results); rule router ignoring a stated detection confidence; malformed "image not found" message; About-page team placeholders.
+- New tests: `test_audit_fixes.py` (12), `test_router_regression.py` (23). Gates: pytest 209 passed, ruff check/format, mypy, tsc, eslint, vitest 13, build all green.
+- Real-stack API run (Ollama router + composer, YOLO11-OBB, harbour sample, PDF report) succeeded; accuracy of the answer was not checked against ground truth.
+- Still NOT done: real-browser validation (extension not connected), trained weights, six of seven sample slots, India set, memory benchmark re-run, 24 h scheduler observation.
+
+## Phase 9 (audit, hardening, second pass) - done except browser validation and dependency audit
+- Browser validation: still blocked (Chrome extension not connected; `list_connected_browsers` empty). `docs/BROWSER_TEST_CHECKLIST.md` is the manual procedure; the UI is NOT validated.
+- Execution: `core/cancel.py` bounded runner + cooperative cancellation (checked in `read_bands`), `tool_slots` / `tool_queue_wait_s` settings, cancel-all at shutdown, "busy" / "timed out and was asked to stop" tool errors. `test_cancel.py` (9 tests) covers timeout, repeated timeouts, uninterruptible jobs, concurrency cap, shutdown and recovery.
+- Database: `db/migrate.py` (versioned additive upgrades, backup, adoption of existing databases, refusal of risky changes), `test_migrate.py` (7). Upgrade checked on a copy of the real database; the real file was adopted at version 1 at app start-up.
+- Evaluation: `evaluation/scripts/eval_pipeline.py` -> `evaluation/results/pipeline_reliability.json` (synthetic Sentinel rasters + harbour sample + team-authored router queries; rule router and template composer). First run scored 18/20 end to end because my fixture used the same file as before and after; fixed the fixture, re-ran: 20/20. These measure code-path reliability, not accuracy.
+- Integrity: optional Hugging Face revision pins, `app.scripts.verify_models` (observed SHA-256 manifest). `pip-audit` not installed; not run.
+- Other fixes: Ollama default URL `127.0.0.1` (about 2 s per call faster on Windows), `prepare_demo` extension handling, docs corrected (`API`, `ARCHITECTURE`, `TRAINING`, `USER_GUIDE`, `SAMPLE_MANIFEST`; earlier note that `prepare_demo` warms models was wrong: `dev.ps1 -Demo` does).
+- Gates: pytest 237 passed, ruff check (backend, scripts, evaluation), ruff format 91 files, mypy 71 files, tsc 0 errors, eslint clean, vitest 15 passed, build OK.

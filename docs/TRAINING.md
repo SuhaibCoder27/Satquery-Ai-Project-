@@ -39,8 +39,10 @@ Each zip also contains `evaluation/results/training_*.json`; they are picked up 
 ## How the app detects them
 
 Each model registers a *probe* (`app/tools/*.py`, `_probe()`): if the file exists the model reports **fine-tuned**,
-otherwise it silently falls back to public pretrained weights (YOLO11-OBB DOTA checkpoint, base Florence-2, an ADE20K
-SegFormer mapped to LoveDA classes, the index-differencing / Lee+Otsu baselines) and the UI shows a **pretrained** badge.
+otherwise it falls back to public pretrained weights (YOLO11-OBB DOTA checkpoint, base Florence-2, an ADE20K
+SegFormer mapped to LoveDA classes, the index-differencing / Lee+Otsu baselines) and the UI shows a **pretrained** badge. The pretrained
+weights must have been downloaded once (`scripts\download_models.ps1`, needs internet); if they are missing and you are offline, that tool
+returns a clear error instead of an answer.
 Check **Model status** in the UI (or `GET /api/models/status`): the "Weights" column and path show what was found.
 Restart the backend after copying new weights (models are loaded once, lazily).
 
@@ -57,6 +59,18 @@ Notes:
 
 * Captions: `<CAPTION>`, `<DETAILED_CAPTION>`, `<MORE_DETAILED_CAPTION>` -> RSICD sentence.
 * VQA: the plain question text -> the RSVQA answer (Florence-2-base has no VQA task token).
+
+## Checking model files
+
+After copying weights or downloading models, run `python -m app.scripts.verify_models --write` (from `backend/`). It records each weight file's SHA-256 and the cached Hugging Face revisions; later runs without `--write` report any change. See `docs/ARCHITECTURE.md` (Model files and integrity). There are no published checksums for your own trained weights, so this is a change detector, not authentication.
+
+## Hardware and prerequisites
+
+| Step | Needs |
+|------|-------|
+| Run the app with pretrained models | CPU only, 16 GB RAM; internet once for `download_models` |
+| Notebooks 1-5 | Kaggle/Colab GPU session, dataset downloads (several GB; DOTAv1 is the largest), a Google Drive link for RSICD (notebook 2) |
+| Using trained weights | copy the zip contents to the repository root; CPU is enough for inference |
 
 ## Reporting results
 

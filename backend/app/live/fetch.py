@@ -95,11 +95,18 @@ def _download(scene: Scene, grid: Grid, dest: Path) -> None:
     bands: list[np.ndarray] = []
     # Remote reads are latency-bound, so fetch all bands at once (each thread opens its own dataset).
     with ThreadPoolExecutor(max_workers=len(scene.stack())) as pool:
-        raw = list(pool.map(lambda kv: read_window(scene.hrefs[kv[1]], grid, scene.source, Resampling.bilinear), scene.stack()))
+        raw = list(
+            pool.map(
+                lambda kv: read_window(scene.hrefs[kv[1]], grid, scene.source, Resampling.bilinear),
+                scene.stack(),
+            )
+        )
     for arr in raw:
         if scene.source == "sentinel-2":
             if _needs_offset(scene):
-                arr = np.where(arr > 0, np.clip(arr.astype(np.int32) - S2_OFFSET, 1, 65535), 0).astype(np.uint16)
+                arr = np.where(arr > 0, np.clip(arr.astype(np.int32) - S2_OFFSET, 1, 65535), 0).astype(
+                    np.uint16
+                )
             bands.append(arr.astype(np.uint16))
         else:
             arr = arr.astype(np.float32)
@@ -158,7 +165,10 @@ def fetch_window(scene: Scene, bbox: BBox, grid: Grid, stats: SceneStats | None 
     info = store.add_file(tif, live_filename(scene))
     store.update_meta(info.id, live=live)
     meta_path.write_text(json.dumps({"image_id": info.id, "live": live}))
-    log.info("live window fetched", extra={"scene": scene.id, "px": [grid.width, grid.height], "s": live["download_s"]})
+    log.info(
+        "live window fetched",
+        extra={"scene": scene.id, "px": [grid.width, grid.height], "s": live["download_s"]},
+    )
     return LiveImage(store.require(info.id), scene, stats, False)
 
 

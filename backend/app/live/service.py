@@ -47,7 +47,9 @@ def _usable(scene: Scene, grid: Grid, max_cloud: float) -> tuple[SceneStats | No
     return stats, None
 
 
-def first_usable(scenes: list[Scene], bbox: BBox, grid: Grid, max_cloud: float, max_tries: int = 8) -> LiveResult:
+def first_usable(
+    scenes: list[Scene], bbox: BBox, grid: Grid, max_cloud: float, max_tries: int = 8
+) -> LiveResult:
     """Walk scenes in the given order and fetch the first one that is clear enough inside the box."""
     skipped: list[Skipped] = []
     best_cloud: float | None = None
@@ -63,24 +65,35 @@ def first_usable(scenes: list[Scene], bbox: BBox, grid: Grid, max_cloud: float, 
     raise NoScenes("No scenes were found for this box and date range.")
 
 
-def search(source: Source, bbox: BBox, start: str, end: str, max_cloud: float, limit: int = 20) -> list[Scene]:
+def search(
+    source: Source, bbox: BBox, start: str, end: str, max_cloud: float, limit: int = 20
+) -> list[Scene]:
     make_grid(bbox)  # validates the box (size) before any network call
-    scenes = stac.search_scenes(source, bbox, start, end, max_cloud=100.0 if source == "sentinel-1" else max_cloud, limit=limit)
+    scenes = stac.search_scenes(
+        source, bbox, start, end, max_cloud=100.0 if source == "sentinel-1" else max_cloud, limit=limit
+    )
     if not scenes:
         raise NoScenes(
             "No Sentinel scenes cover this box in the chosen dates"
             + (f" with under {max_cloud:.0f}% cloud" if source == "sentinel-2" else "")
-            + ". Try a longer date range" + (" or a higher cloud limit." if source == "sentinel-2" else ".")
+            + ". Try a longer date range"
+            + (" or a higher cloud limit." if source == "sentinel-2" else ".")
         )
     return scenes
 
 
-def latest(source: Source, bbox: BBox, end: str | None, max_cloud: float, days: int = LOOKBACK_DAYS) -> LiveResult:
+def latest(
+    source: Source, bbox: BBox, end: str | None, max_cloud: float, days: int = LOOKBACK_DAYS
+) -> LiveResult:
     grid = make_grid(bbox)
     end_d = stac.parse_date(end, "end") if end else date.today()
-    scenes = stac.search_scenes(source, bbox, (end_d - timedelta(days=days)).isoformat(), end_d.isoformat(), max_cloud=100.0, limit=20)
+    scenes = stac.search_scenes(
+        source, bbox, (end_d - timedelta(days=days)).isoformat(), end_d.isoformat(), max_cloud=100.0, limit=20
+    )
     if not scenes:
-        raise NoScenes(f"No {source} scenes cover this box in the last {days} days. Try a different area or an earlier end date.")
+        raise NoScenes(
+            f"No {source} scenes cover this box in the last {days} days. Try a different area or an earlier end date."
+        )
     return first_usable(scenes, bbox, grid, max_cloud)
 
 
@@ -125,7 +138,9 @@ def compare(
         before = fetch_scene(source, before_scene_id, bbox, max_cloud).live
     else:
         assert before_date is not None
-        cands = stac.nearest_scenes(source, bbox, before_date, BEFORE_WINDOW_DAYS, 100.0 if source == "sentinel-1" else max_cloud)
+        cands = stac.nearest_scenes(
+            source, bbox, before_date, BEFORE_WINDOW_DAYS, 100.0 if source == "sentinel-1" else max_cloud
+        )
         cands = [c for c in cands if c.id != after.scene.id and c.date != after.scene.date]
         if not cands:
             raise NoScenes(

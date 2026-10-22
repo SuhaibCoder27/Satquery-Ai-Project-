@@ -76,17 +76,38 @@ def status() -> int:
     return 0
 
 
-def _ext_of(url: str, default: str = ".jpg") -> str:
+_CONTENT_TYPE_EXT = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/tiff": ".tif",
+    "image/geotiff": ".tif",
+    "application/geotiff": ".tif",
+}
+
+
+def _ext_of(url: str, content_type: str | None = None, explicit: str | None = None) -> str | None:
+    """File extension to save as: the explicit ``ext`` from sources.json, else the URL's, else the Content-Type's."""
+    if explicit:
+        ext = explicit.lower() if explicit.startswith(".") else "." + explicit.lower()
+        return ext if ext in EXTS else None
     ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
-    return ext if ext in EXTS else default
+    if ext in EXTS:
+        return ext
+    return _CONTENT_TYPE_EXT.get((content_type or "").split(";")[0].strip().lower())
 
 
-def download(stem: str, url: str) -> None:
-    dest = SAMPLES / f"{stem}{_ext_of(url)}"
+def download(stem: str, url: str, ext: str | None = None) -> None:
     print(f"  downloading {stem} <- {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "SatQueryAI-demo-prep/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(dest, "wb") as f:  # noqa: S310 (user-provided URL)
-        shutil.copyfileobj(r, f)
+    with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 (user-provided URL)
+        use = _ext_of(url, r.headers.get("Content-Type"), ext)
+        if use is None:
+            raise ValueError(
+                'cannot tell the file type from the URL or the server; add "ext": "tif" (or png/jpg) to this entry'
+            )
+        dest = SAMPLES / f"{stem}{use}"
+        with open(dest, "wb") as f:
+            shutil.copyfileobj(r, f)
     print(f"    saved {dest.name} ({dest.stat().st_size / 1e6:.1f} MB)")
 
 
@@ -96,11 +117,12 @@ def from_sources(path: Path) -> None:
         if stem.startswith("_"):
             continue
         url = item["url"] if isinstance(item, dict) else item
+        ext = item.get("ext") if isinstance(item, dict) else None
         if not url:
             print(f"  skip {stem}: no url given")
             continue
         try:
-            download(stem, url)
+            download(stem, url, ext)
         except Exception as exc:  # network errors are reported, not fatal
             print(f"  FAILED {stem}: {exc}", file=sys.stderr)
 

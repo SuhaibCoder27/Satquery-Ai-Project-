@@ -99,6 +99,7 @@ def _water_mask(db: np.ndarray, thr: float | None) -> tuple[np.ndarray, float, s
 
 class FloodTool(Tool):
     name = "map_flood_sar"
+    uses_band_names = True
     description = (
         "Map open water and flooding from a Sentinel-1 SAR image (VV backscatter): speckle filter plus automatic "
         "threshold. Returns the flood/water mask and the flooded area in hectares. If a second pre-flood SAR image is "

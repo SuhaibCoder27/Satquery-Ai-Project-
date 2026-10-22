@@ -51,6 +51,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     if scheduler is not None:
         scheduler.cancel()
+    from app.router.executor import get_runner
+
+    stopped = get_runner().cancel_all()  # running tool jobs stop at their next raster read
+    if stopped:
+        log.info("shutdown: asked running tool jobs to stop", extra={"jobs": stopped})
 
 
 def create_app() -> FastAPI:

@@ -16,9 +16,15 @@ from rasterio.enums import Resampling
 from rasterio.warp import transform as warp_transform
 from rasterio.windows import Window
 
+from app.config import get_settings
+from app.core.cancel import check_cancelled
+from app.core.logging import get_logger
 from app.geo.bands import band_index, infer_band_names
 
-Image.MAX_IMAGE_PIXELS = None  # size is limited at upload time instead
+log = get_logger("loader")
+
+# Pillow's own bomb check is replaced by an explicit pixel cap (``max_image_pixels``) in ``inspect_image``.
+Image.MAX_IMAGE_PIXELS = None
 
 PIL_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 TIFF_EXTS = {".tif", ".tiff"}
@@ -60,7 +66,14 @@ class ImageInfo(BaseModel):
 
     @property
     def map_mode(self) -> str:
-        return "geo" if self.georeferenced and self.bounds_wgs84 else "pixel"
+        """``geo`` only when the raster can be drawn faithfully on a north-up web map, else ``pixel``.
+
+        Rotated / south-up rasters and rasters whose projected grid is visibly skewed in lon/lat (large
+        UTM scenes) would make PNG overlays drift away from the GeoJSON, so they use image coordinates.
+        """
+        if self.georeferenced and self.bounds_wgs84 and self.extra.get("map_aligned", True):
+            return "geo"
+        return "pixel"
 
     def map_bounds(self) -> list[list[float]]:
         """Leaflet bounds [[south, west], [north, east]] (pixel mode: [[0, 0], [H, W]])."""
@@ -75,7 +88,7 @@ class ImageInfo(BaseModel):
 # ---------------------------------------------------------------------------
 def _pixel_size_m(crs: rasterio.crs.CRS, tf: rasterio.Affine, width: int, height: int) -> tuple[float, float]:
     """Return (pixel_size_m, pixel_area_m2) for a georeferenced raster."""
-    dx, dy = abs(tf.a), abs(tf.e)
+    dx, dy = math.hypot(tf.a, tf.d), math.hypot(tf.b, tf.e)  # correct for rotated grids too
     if crs.is_geographic:
         lat = tf.f + tf.e * height / 2
         m_lon = 111_320.0 * math.cos(math.radians(lat))
@@ -97,11 +110,22 @@ def inspect_image(path: str | Path, filename: str | None = None) -> ImageInfo:
     if ext not in SUPPORTED_EXTS:
         raise ImageError(f"Unsupported file type '{ext}'. Use PNG, JPG or GeoTIFF (.tif/.tiff).")
     try:
-        return _inspect_tiff(p, name) if ext in TIFF_EXTS else _inspect_pil(p, name)
+        info = _inspect_tiff(p, name) if ext in TIFF_EXTS else _inspect_pil(p, name)
+        limit = get_settings().max_image_pixels
+        if info.width * info.height > limit:
+            raise ImageError(
+                f"The image is {info.width} x {info.height} px ({info.width * info.height / 1e6:.0f} megapixels), "
+                f"above the {limit / 1e6:.0f} megapixel limit. Crop or downsample it first."
+            )
+        return info
     except ImageError:
         raise
     except Exception as exc:
-        raise ImageError(f"Could not read '{name}' as an image ({type(exc).__name__}: {exc}).") from exc
+        log.warning("image could not be read", extra={"file": name, "error": f"{type(exc).__name__}: {exc}"})
+        raise ImageError(
+            f"Could not read '{name}' as an image ({type(exc).__name__}). "
+            "The file may be corrupt or not a valid PNG/JPG/GeoTIFF."
+        ) from exc
 
 
 def _inspect_pil(p: Path, name: str) -> ImageInfo:
@@ -131,13 +155,16 @@ def _inspect_tiff(p: Path, name: str) -> ImageInfo:
         dtype = src.dtypes[0]
         descs = list(src.descriptions) if src.descriptions else None
         names, kind, sensor = infer_band_names(n, descs, dtype, name)
+        extra: dict[str, Any] = {"nodata": src.nodata}
+        if kind in ("multispectral", "sar") and not (descs and any(descs)):
+            extra["bands_inferred"] = True  # names guessed from band count, not read from the file
         crs = src.crs
         tf = src.transform
         georef = crs is not None and not tf.is_identity
         info = ImageInfo(
             filename=name, path=str(p), kind=kind, sensor=sensor, width=w, height=h,
             band_count=n, band_names=names, dtype=dtype, georeferenced=bool(georef),
-            extra={"nodata": src.nodata},
+            extra=extra,
         )  # fmt: skip
         if georef:
             assert crs is not None
@@ -147,7 +174,26 @@ def _inspect_tiff(p: Path, name: str) -> ImageInfo:
             xs = [tf @ (0, 0), tf @ (w, 0), tf @ (w, h), tf @ (0, h)]
             lon, lat = warp_transform(crs, "EPSG:4326", [x for x, _ in xs], [y for _, y in xs])
             info.bounds_wgs84 = [min(lon), min(lat), max(lon), max(lat)]
+            err = _map_alignment_error_pct(lon, lat, info.bounds_wgs84)
+            info.extra["map_alignment_error_pct"] = round(err, 3)
+            if tf.b != 0 or tf.d != 0 or tf.a <= 0 or tf.e >= 0:
+                info.extra["map_aligned"], info.extra["map_note"] = False, "rotated or not north-up"
+            elif err > _MAX_MAP_SKEW_PCT:
+                info.extra["map_aligned"], info.extra["map_note"] = False, "projection skew in lon/lat"
     return info
+
+
+_MAX_MAP_SKEW_PCT = 0.5
+
+
+def _map_alignment_error_pct(lon: list[float], lat: list[float], bounds: list[float]) -> float:
+    """Largest corner offset (% of the extent) between the true footprint and its lon/lat bounding box."""
+    w, s, e, n = bounds
+    expected = [(w, n), (e, n), (e, s), (w, s)]  # corners (0,0) (W,0) (W,H) (0,H) of a north-up raster
+    dw, dh = max(e - w, 1e-12), max(n - s, 1e-12)
+    return 100.0 * max(
+        max(abs(lo - xe) / dw, abs(la - ye) / dh) for lo, la, (xe, ye) in zip(lon, lat, expected, strict=True)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -213,6 +259,7 @@ def read_bands(
 
     ``window`` is ``(x, y, w, h)`` in pixels of the full image; ``out_shape`` is ``(H, W)`` to resample to.
     """
+    check_cancelled()  # every tile of every tool reads through here
     if Path(info.path).suffix.lower() in PIL_EXTS:
         return _read_pil(info, bands, window, out_shape)
     idx = [b + 1 for b in bands] if bands is not None else list(range(1, info.band_count + 1))

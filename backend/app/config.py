@@ -33,12 +33,15 @@ class Settings(BaseSettings):
 
     # --- limits ------------------------------------------------------------
     max_upload_mb: int = 200
+    max_image_pixels: int = 250_000_000  # decoded size cap (a full Sentinel-2 tile is ~120 M px)
     max_preview_px: int = 2048
     tool_timeout_s: float = 300.0
+    tool_slots: int = 2  # tool jobs running at once; timed-out jobs keep their slot until they really stop
+    tool_queue_wait_s: float = 30.0  # how long a new job waits for a free slot before "server busy"
     chat_timeout_s: float = 600.0
 
     # --- router LLM (Ollama) -----------------------------------------------
-    ollama_url: str = "http://localhost:11434"
+    ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:3b"
     ollama_timeout_s: float = 120.0
     use_llm_router: bool = True
@@ -59,6 +62,10 @@ class Settings(BaseSettings):
     yolo_lite_weights: str = "yolo11n-obb.pt"
     yolo_gpu_weights: str = "yolo11s-obb.pt"
     segformer_pretrained: str = "nvidia/segformer-b0-finetuned-ade-512-512"
+    # Optional pins (a Hugging Face commit hash). None = whatever the local cache / hub resolves, as before.
+    # Fill these from `python -m app.scripts.verify_models` output once you have a revision you trust.
+    florence_revision: str | None = None
+    segformer_revision: str | None = None
     detect_conf: float = 0.25
     detect_slice: int = 1024
     detect_overlap: float = 0.2

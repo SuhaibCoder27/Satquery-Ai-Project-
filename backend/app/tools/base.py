@@ -48,6 +48,7 @@ class Tool(ABC):
     input_schema: dict[str, Any]  # JSON schema of the *extra* args (image id is implicit)
     model_key: str | None = None  # key in the ModelManager, if the tool uses a model
     needs_second_image: bool = False
+    uses_band_names: bool = False  # True when results depend on which band is NIR / SWIR / VV ...
 
     def sanitize_args(self, args: dict[str, Any], question: str) -> dict[str, Any]:
         """Hook: drop planner-invented argument values that the user did not ask for."""
@@ -66,11 +67,24 @@ class Tool(ABC):
         except ImageError as exc:
             raise ToolError(str(exc)) from exc
         result.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        if self.uses_band_names:
+            self._note_inferred_bands(image_ref, result)
         if self.model_key:
             from app.core.model_manager import get_model_manager
 
             get_model_manager().record(self.model_key, result.latency_ms)
         return result
+
+    @staticmethod
+    def _note_inferred_bands(image_ref: str, result: ToolResult) -> None:
+        from app.geo.store import get_image_store
+
+        info = get_image_store().get(image_ref)
+        if info is not None and info.extra.get("bands_inferred"):
+            result.limitations.append(
+                f"The file has no band descriptions, so band names ({', '.join(info.band_names)}) were assumed "
+                f"from the band count. Results are only valid if the bands really are in that order."
+            )
 
     def spec(self) -> dict[str, Any]:
         return {"name": self.name, "description": self.description, "input_schema": self.input_schema}

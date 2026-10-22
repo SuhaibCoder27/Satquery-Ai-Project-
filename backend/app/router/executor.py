@@ -2,20 +2,34 @@
 
 from __future__ import annotations
 
-import concurrent.futures as cf
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.config import get_settings
+from app.core.cancel import BoundedRunner, Busy, JobTimeout, ToolCancelled
 from app.core.logging import get_logger
 from app.geo.store import get_image_store
 from app.router.plan import Plan
 from app.tools.base import ToolError, ToolRegistry, ToolResult
 
 log = get_logger("executor")
-_pool = cf.ThreadPoolExecutor(max_workers=2, thread_name_prefix="tool")
+_runner: BoundedRunner | None = None
+
+
+def get_runner() -> BoundedRunner:
+    """Process-wide bounded runner (slot count and queue wait come from the settings)."""
+    global _runner
+    if _runner is None:
+        s = get_settings()
+        _runner = BoundedRunner(s.tool_slots, s.tool_queue_wait_s)
+    return _runner
+
+
+def reset_runner() -> None:
+    global _runner
+    _runner = None
 
 
 @dataclass
@@ -69,18 +83,24 @@ def execute_plan(
             continue
         t0 = time.perf_counter()
         try:
-            fut = _pool.submit(registry.get(call.tool).run, image_id, **args)
-            out.result = fut.result(timeout=timeout)
+            out.result = get_runner().run(registry.get(call.tool).run, image_id, timeout=timeout, **args)
             out.status = "ok"
-        except cf.TimeoutError:
+        except JobTimeout:
             out.status, out.error = (
                 "error",
-                f"{call.tool} timed out after {timeout:.0f} s. Try a smaller image.",
+                f"{call.tool} timed out after {timeout:.0f} s and was asked to stop. Try a smaller image.",
             )
+        except Busy as exc:
+            out.status, out.error = "error", str(exc)
+        except ToolCancelled as exc:
+            out.status, out.error = "error", f"{call.tool} was cancelled: {exc}."
         except ToolError as exc:
             out.status, out.error = "error", str(exc)
         except Exception as exc:  # a tool bug must not kill the whole turn
             log.exception("tool crashed", extra={"tool": call.tool})
-            out.status, out.error = "error", f"{call.tool} failed unexpectedly ({type(exc).__name__}: {exc})."
+            out.status, out.error = (
+                "error",
+                f"{call.tool} failed unexpectedly ({type(exc).__name__}). See the backend log.",
+            )
         out.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         yield out

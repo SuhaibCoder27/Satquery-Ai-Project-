@@ -21,6 +21,15 @@ import numpy as np
 from common import REPO, RESULTS, bar_chart, now_iso, write_result
 
 
+def rss_mb() -> float | None:
+    """Resident memory of this process in MB (None if psutil is not installed)."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    return round(psutil.Process().memory_info().rss / 1e6, 1)
+
+
 def make_rasters(tmp: Path, size: int) -> dict[str, Path]:
     import rasterio
     from rasterio.transform import from_origin
@@ -131,6 +140,8 @@ def main() -> int:
             "image": optical_note if img_key == "optical" else f"generated {a.size}x{a.size} raster",
             "model": res.model_name,
             "used_finetuned": res.used_finetuned,
+            # whole-process RSS after this tool: cumulative with every model loaded so far, not per-tool peak
+            "process_rss_mb_after": rss_mb(),
         }
         print(tool_name, out[tool_name])
 

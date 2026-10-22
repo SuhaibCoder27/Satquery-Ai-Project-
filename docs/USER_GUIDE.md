@@ -55,7 +55,7 @@ Type a question or click a suggestion. Examples:
 * **History**: reopen a conversation, export a **PDF report** (question, answer, evidence image, tool table with timings and model versions), delete.
 * **Model status**: loaded models, device, pretrained vs fine-tuned, latency, Ollama status, tool list; "Load all models now" warms them up.
 * **Evaluation**: charts of the results written by `evaluation/scripts` (empty until you run them).
-* **About**: architecture, base paper, team placeholders (edit `frontend/src/pages/About.tsx`).
+* **About**: architecture, base paper and a short project statement (add your team and guide names to `frontend/src/pages/About.tsx` if your institution requires them).
 
 ## 6. Troubleshooting
 | Symptom | Fix |
@@ -70,14 +70,31 @@ Type a question or click a suggestion. Examples:
 | Live data: "You are probably offline" | no internet or the catalogue is down; everything else still works offline |
 | Live data: "No scene ... less than X% cloud" | raise the cloud slider, widen the dates, or use Sentinel-1 |
 | Live data: box too large | draw a smaller box (limit `SATQUERY_LIVE_MAX_AREA_KM2`) |
+| Tool says "server is busy" or "timed out ... asked to stop" | another analysis is still running (a timed-out model call keeps its slot until it returns); wait a moment and retry, or restart the backend |
+| A GeoTIFF shows in image coordinates instead of on the map | it is rotated, south-up or very large in a projected CRS, so overlays could not be placed exactly; results and hectares are still correct |
 | Slow on CPU | try `SATQUERY_OLLAMA_MODEL=qwen2.5:1.5b`, or smaller images |
 
 ## 7. Evaluation (for the report)
 ```powershell
 .venv\Scripts\python evaluation\scripts\eval_router.py            # LLM router vs rule router on 200 labelled questions
 .venv\Scripts\python evaluation\scripts\benchmark_latency.py      # per-tool latency for this hardware profile
+.venv\Scripts\python evaluation\scripts\eval_pipeline.py      # tool success, schema validity, invalid input/plan handling, timeouts, end to end (--llm for the Ollama router)
 .venv\Scripts\python evaluation\scripts\label_india.py            # label your Indian test images (data\india_samples)
 .venv\Scripts\python evaluation\scripts\eval_routed_vs_florence.py   # routed system vs Florence-2 alone
 .venv\Scripts\python evaluation\scripts\score_india.py            # routed system on the India set
 ```
 Results land in `evaluation/results/` and appear on the Evaluation page. Never type numbers into the report by hand; cite these files.
+
+**What `eval_pipeline.py` does and does not show.** It runs the real tools, orchestrator and models, but on **synthetic inputs**:
+generated 512x512 Sentinel-2 and Sentinel-1 rasters, a darkened copy of the harbour sample as the "before" image, and the
+**team-authored** questions in `evaluation/router_queries.jsonl` (answerable ones; not independently labelled). It therefore measures
+whether the pipeline runs and returns well-formed output (execution success, schema validity, error handling, timeouts, end-to-end
+completion). It does **not** measure whether answers are correct and must not be cited as accuracy. Pass/fail counts are repeatable;
+the timestamp and latencies in the file change on every run. Failures are counted, never dropped, and each failed tool step lists its error.
+
+## 8. Database safety
+The SQLite file is `data\satquery.db` (git-ignored). On every start the app checks it: missing tables or columns are added automatically,
+and before the first column change it copies the file to `data\satquery.db.bak-<timestamp>`. Existing data is never dropped or recreated.
+If the backend refuses to start with a `SchemaMismatch` message, the database was written by a newer version or needs a manual change;
+nothing was modified. To go back: stop the app and copy the newest `.bak-*` file over `satquery.db`. Back up the file yourself before
+big upgrades (stop the app first, then copy `satquery.db`; the `-wal` and `-shm` files next to it are temporary). Details: `docs/ARCHITECTURE.md`.

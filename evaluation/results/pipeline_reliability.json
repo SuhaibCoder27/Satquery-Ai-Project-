@@ -1,0 +1,603 @@
+{
+  "generated_at": "2026-10-22T07:28:39+00:00",
+  "profile": "lite",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "router": "rule_fallback",
+  "composer": "template",
+  "inputs": {
+    "optical_image": "data/samples/harbour.jpg",
+    "sentinel2_and_sentinel1": "generated synthetic rasters (512x512); not real scenes",
+    "optical_before": "darkened copy of the optical image (not a real earlier acquisition)",
+    "questions": "evaluation/router_queries.jsonl, team-authored, answerable only"
+  },
+  "note": "Success rates show that the code paths run and return well-formed output. They are not accuracy measurements. Failures (including missing model weights) are counted, never excluded.",
+  "tool_execution": {
+    "cases": 10,
+    "executed_ok": 10,
+    "execution_success_rate": 1.0,
+    "schema_valid": 10,
+    "schema_validity_rate_of_executed": 1.0,
+    "per_tool": {
+      "describe_scene": {
+        "cases": 1,
+        "ok": 1
+      },
+      "answer_visual_question": {
+        "cases": 1,
+        "ok": 1
+      },
+      "detect_objects": {
+        "cases": 1,
+        "ok": 1
+      },
+      "segment_land_cover": {
+        "cases": 1,
+        "ok": 1
+      },
+      "spectral_index": {
+        "cases": 3,
+        "ok": 3
+      },
+      "detect_change": {
+        "cases": 1,
+        "ok": 1
+      },
+      "map_flood_sar": {
+        "cases": 2,
+        "ok": 2
+      }
+    },
+    "rows": [
+      {
+        "tool": "describe_scene",
+        "image": "optical",
+        "args": [],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 22604.2,
+        "used_finetuned": false,
+        "model": "Florence-2-base"
+      },
+      {
+        "tool": "answer_visual_question",
+        "image": "optical",
+        "args": [
+          "question"
+        ],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 7315.2,
+        "used_finetuned": false,
+        "model": "Florence-2-base"
+      },
+      {
+        "tool": "detect_objects",
+        "image": "optical",
+        "args": [],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 2933.2,
+        "used_finetuned": false,
+        "model": "YOLO11-OBB (yolo11n-obb.pt)"
+      },
+      {
+        "tool": "segment_land_cover",
+        "image": "optical",
+        "args": [],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 7780.3,
+        "used_finetuned": false,
+        "model": "SegFormer (nvidia/segformer-b0-finetuned-ade-512-512, ADE20K mapped to LoveDA)"
+      },
+      {
+        "tool": "spectral_index",
+        "image": "s2_after",
+        "args": [
+          "index"
+        ],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 396.5,
+        "used_finetuned": false,
+        "model": "NumPy band arithmetic"
+      },
+      {
+        "tool": "spectral_index",
+        "image": "s2_after",
+        "args": [
+          "index"
+        ],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 155.9,
+        "used_finetuned": false,
+        "model": "NumPy band arithmetic"
+      },
+      {
+        "tool": "spectral_index",
+        "image": "s2_after",
+        "args": [
+          "index"
+        ],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 139.8,
+        "used_finetuned": false,
+        "model": "NumPy band arithmetic"
+      },
+      {
+        "tool": "detect_change",
+        "image": "s2_after",
+        "args": [
+          "before_image_id",
+          "index"
+        ],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 237.6,
+        "used_finetuned": false,
+        "model": "Index differencing baseline"
+      },
+      {
+        "tool": "map_flood_sar",
+        "image": "s1",
+        "args": [],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 96.5,
+        "used_finetuned": false,
+        "model": "Lee filter + Otsu threshold"
+      },
+      {
+        "tool": "map_flood_sar",
+        "image": "s1",
+        "args": [
+          "before_image_id"
+        ],
+        "status": "ok",
+        "schema_problems": [],
+        "latency_ms": 149.3,
+        "used_finetuned": false,
+        "model": "Lee filter + Otsu threshold"
+      }
+    ]
+  },
+  "invalid_input_handling": {
+    "cases": 9,
+    "handled_with_clear_error": 9,
+    "rate": 1.0,
+    "rows": [
+      {
+        "case": "NDVI on an RGB image",
+        "tool": "spectral_index",
+        "outcome": "pass",
+        "detail": "NDVI needs a near-infrared (NIR, B08) band, but this image is rgb with bands R, G, B. Use a Sentinel-2 multispectral GeoTIFF (B02, B03, B04, B08, B11)."
+      },
+      {
+        "case": "unknown spectral index",
+        "tool": "spectral_index",
+        "outcome": "pass",
+        "detail": "Unknown index 'evi'. Choose one of: ndvi, ndwi, ndbi."
+      },
+      {
+        "case": "flood mapping on an RGB image",
+        "tool": "map_flood_sar",
+        "outcome": "pass",
+        "detail": "Flood mapping needs a Sentinel-1 SAR image with a VV band, but this image is rgb (bands: R, G, B). Use the SAR flood sample or upload a Sentinel-1 GeoTIFF."
+      },
+      {
+        "case": "flood mapping on Sentinel-2",
+        "tool": "map_flood_sar",
+        "outcome": "pass",
+        "detail": "Flood mapping needs a Sentinel-1 SAR image with a VV band, but this image is multispectral (bands: B02, B03, B04, B08, B11). Use the SAR flood sample or upload "
+      },
+      {
+        "case": "land cover on SAR",
+        "tool": "segment_land_cover",
+        "outcome": "pass",
+        "detail": "Land-cover segmentation needs an optical image; this is SAR. Use flood mapping for SAR."
+      },
+      {
+        "case": "change detection without a second image",
+        "tool": "detect_change",
+        "outcome": "pass",
+        "detail": "Change detection needs two images. Add a 'before' image (use the second upload slot or the before/after sample) and ask again."
+      },
+      {
+        "case": "change detection on non-overlapping areas",
+        "tool": "detect_change",
+        "outcome": "pass",
+        "detail": "The two images do not overlap geographically, so they cannot be compared."
+      },
+      {
+        "case": "empty visual question",
+        "tool": "answer_visual_question",
+        "outcome": "pass",
+        "detail": "A question is required."
+      },
+      {
+        "case": "unknown image id",
+        "tool": "spectral_index",
+        "outcome": "pass",
+        "detail": "Image 'does-not-exist' was not found. Upload it again or choose a sample image."
+      }
+    ]
+  },
+  "invalid_plan_handling": {
+    "cases": 10,
+    "handled_as_expected": 10,
+    "rate": 1.0,
+    "rows": [
+      {
+        "case": "not a JSON object",
+        "expected": "rejected",
+        "got": "rejected",
+        "outcome": "pass"
+      },
+      {
+        "case": "plan is not a list",
+        "expected": "rejected",
+        "got": "rejected",
+        "outcome": "pass"
+      },
+      {
+        "case": "empty plan",
+        "expected": "rejected",
+        "got": "rejected",
+        "outcome": "pass"
+      },
+      {
+        "case": "only unknown tools",
+        "expected": "rejected",
+        "got": "rejected",
+        "outcome": "pass"
+      },
+      {
+        "case": "typo in a tool name is repaired",
+        "expected": "steps=1",
+        "got": "steps=1",
+        "outcome": "pass"
+      },
+      {
+        "case": "unknown argument removed",
+        "expected": "args=classes",
+        "got": "args=classes",
+        "outcome": "pass"
+      },
+      {
+        "case": "invented threshold removed",
+        "expected": "args=classes",
+        "got": "args=classes",
+        "outcome": "pass"
+      },
+      {
+        "case": "duplicate step dropped",
+        "expected": "steps=1",
+        "got": "steps=1",
+        "outcome": "pass"
+      },
+      {
+        "case": "more than 4 steps truncated",
+        "expected": "steps=4",
+        "got": "steps=4",
+        "outcome": "pass"
+      },
+      {
+        "case": "explicit unanswerable accepted",
+        "expected": "unanswerable",
+        "got": "unanswerable",
+        "outcome": "pass"
+      }
+    ]
+  },
+  "timeout_handling": {
+    "checks": 3,
+    "passed": 3,
+    "rows": [
+      {
+        "check": "timeout reported as a clear error",
+        "pass": true
+      },
+      {
+        "check": "timed-out job released its slot",
+        "pass": true
+      },
+      {
+        "check": "next request succeeded",
+        "pass": true
+      }
+    ]
+  },
+  "end_to_end": {
+    "queries": 20,
+    "stream_completed": 20,
+    "end_to_end_success": 20,
+    "end_to_end_success_rate": 1.0,
+    "numbers_grounded": 20,
+    "tool_steps_ok": 22,
+    "tool_steps_failed": 0,
+    "rows": [
+      {
+        "id": "q031",
+        "image_kind": "multispectral",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 152.0,
+        "success": true
+      },
+      {
+        "id": "q032",
+        "image_kind": "multispectral",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 139.9,
+        "success": true
+      },
+      {
+        "id": "q033",
+        "image_kind": "multispectral",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 134.3,
+        "success": true
+      },
+      {
+        "id": "q034",
+        "image_kind": "multispectral",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 135.6,
+        "success": true
+      },
+      {
+        "id": "q046",
+        "image_kind": "multispectral",
+        "has_second_image": true,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 182.8,
+        "success": true
+      },
+      {
+        "id": "q047",
+        "image_kind": "multispectral",
+        "has_second_image": true,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 186.8,
+        "success": true
+      },
+      {
+        "id": "q048",
+        "image_kind": "multispectral",
+        "has_second_image": true,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 189.9,
+        "success": true
+      },
+      {
+        "id": "q049",
+        "image_kind": "multispectral",
+        "has_second_image": true,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 184.1,
+        "success": true
+      },
+      {
+        "id": "q001",
+        "image_kind": "rgb",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 1405.4,
+        "success": true
+      },
+      {
+        "id": "q002",
+        "image_kind": "rgb",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 1604.1,
+        "success": true
+      },
+      {
+        "id": "q003",
+        "image_kind": "rgb",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 1398.2,
+        "success": true
+      },
+      {
+        "id": "q004",
+        "image_kind": "rgb",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 1628.4,
+        "success": true
+      },
+      {
+        "id": "q108",
+        "image_kind": "rgb",
+        "has_second_image": true,
+        "tools_ok": 2,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 2598.5,
+        "success": true
+      },
+      {
+        "id": "q109",
+        "image_kind": "rgb",
+        "has_second_image": true,
+        "tools_ok": 2,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 2563.5,
+        "success": true
+      },
+      {
+        "id": "q056",
+        "image_kind": "sar",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 51.8,
+        "success": true
+      },
+      {
+        "id": "q057",
+        "image_kind": "sar",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 49.7,
+        "success": true
+      },
+      {
+        "id": "q058",
+        "image_kind": "sar",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 54.5,
+        "success": true
+      },
+      {
+        "id": "q059",
+        "image_kind": "sar",
+        "has_second_image": false,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 51.1,
+        "success": true
+      },
+      {
+        "id": "q111",
+        "image_kind": "sar",
+        "has_second_image": true,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 96.8,
+        "success": true
+      },
+      {
+        "id": "q165",
+        "image_kind": "sar",
+        "has_second_image": true,
+        "tools_ok": 1,
+        "tools_failed": 0,
+        "tool_errors": [],
+        "stream_completed": true,
+        "stream_error": false,
+        "numbers_grounded": true,
+        "composer": "template",
+        "latency_ms": 94.2,
+        "success": true
+      }
+    ]
+  }
+}

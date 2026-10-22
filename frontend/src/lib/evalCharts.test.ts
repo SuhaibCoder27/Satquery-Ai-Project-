@@ -29,3 +29,31 @@ describe("deriveCharts", () => {
     expect(specs[0].series.find((s) => s.name === "other")?.values).toEqual([null, 0.1]);
   });
 });
+
+describe("pipeline_reliability.json shape", () => {
+  const data = {
+    generated_at: "2026-10-22T07:28:39+00:00",
+    router: "rule_fallback",
+    inputs: { optical_image: "data/samples/harbour.jpg" },
+    tool_execution: {
+      cases: 10,
+      execution_success_rate: 1.0,
+      per_tool: { detect_objects: { cases: 1, ok: 1 } },
+      rows: [{ tool: "detect_objects", status: "ok" }],
+    },
+    timeout_handling: { checks: 3, passed: 3, rows: [{ check: "x", pass: true }] },
+    end_to_end: null,
+  };
+
+  it("does not throw and only shows numbers present in the file", () => {
+    const specs = deriveCharts(data);
+    const shown = specs.flatMap((s) => s.series.flatMap((x) => x.values)).filter((v) => v !== null);
+    for (const v of shown) expect([1, 3, 10]).toContain(v);
+  });
+
+  it("summarises top-level scalars", () => {
+    const rows = summaryRows(data);
+    expect(rows).toContainEqual(["router", "rule_fallback"]);
+    expect(rows.find(([k]) => k === "end_to_end")).toBeDefined();
+  });
+});

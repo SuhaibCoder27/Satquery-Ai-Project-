@@ -49,7 +49,7 @@ flowchart LR
 
 1. `POST /api/chat` creates (or continues) a session bound to an image (and optional *before* image) and returns an SSE stream.
 2. **Router**: builds a prompt from the tool registry and image metadata (bands, georeferenced?, second image?). Ollama returns a JSON plan. The validator fixes tool names, coerces arguments to the schema, removes invented optional arguments (e.g. thresholds the user never mentioned), caps the plan at four steps. On any failure the rule-based router plans instead and the trace says why. `plan_created` is sent.
-3. **Executor**: runs steps in order inside a worker thread with a timeout; a failing tool does not stop later tools. Context such as the *before* image is injected. `tool_started` / `tool_finished` (with overlay references) are sent.
+3. **Executor**: runs steps in order, each in a short-lived worker thread managed by a bounded runner (see *Execution limits and cancellation*); a failing tool does not stop later tools. Context such as the *before* image is injected. `tool_started` / `tool_finished` (with overlay references) are sent.
 4. **Composer**: the LLM sees only structured tool results and must copy numbers and cite tools. Tokens stream as `answer_token`. A guard checks each number against the numbers present in tool results (and the question); on violation the stream is replaced (`answer_replace`) by the template composer, which is built from the tools' own summaries.
 5. Everything is persisted (turn, plan, tool results, latency, overlays) for History and PDF reports.
 
@@ -58,9 +58,29 @@ flowchart LR
 * **Local router instead of a paid API.** Free, private and offline; the cost is latency and weaker planning, handled by validation and a deterministic fallback.
 * **Tools own the numbers.** Counts, areas (hectares from the geotransform), thresholds come from code, never from the LLM.
 * **Graceful degradation everywhere.** Missing weights -> pretrained badge; Ollama down -> rules; tool error -> explained in the answer; oversized upload -> clear 413.
+* **Assumed bands are disclosed.** A multispectral GeoTIFF without band descriptions gets band names guessed from its band count; spectral, change and flood results then carry a limitation saying so.
 * **Honest limits.** Each `ToolResult` carries `limitations` (coarse resolution for detection, pretrained models, non-georeferenced input), which are shown in the trace and cited in answers.
-* **Overlay coordinates.** Georeferenced images use WGS84 lon/lat and Leaflet's EPSG:3857; plain images use an image CRS `[x, height - y]` with `CRS.Simple`.
+* **Overlay coordinates.** Georeferenced north-up images use WGS84 lon/lat and Leaflet's EPSG:3857; plain images, and rotated / south-up / projection-skewed rasters (footprint corners more than 0.5 % of the extent away from their lon/lat bounding box), use an image CRS `[x, height - y]` with `CRS.Simple` so overlays always line up with the picture.
 * **Large images.** Detection runs on overlapped 1024 px tiles with box merging (oriented-box NMS, edge-cut removal); segmentation on 512 px tiles with core-region stitching; spectral/change/flood statistics are computed tile by tile at full resolution.
+
+## Execution limits and cancellation
+
+Python cannot kill a running thread, so a timeout cannot forcibly stop a tool. `backend/app/core/cancel.py` therefore:
+
+* runs every tool call through a `BoundedRunner` with `SATQUERY_TOOL_SLOTS` slots (default 2). A slot is released only when the work has **really stopped**, so timed-out jobs that are still running keep counting and can never pile up beyond the limit;
+* on timeout sets a cancel token. `read_bands` (every tile of every tool reads through it) calls `check_cancelled()`, so tiled tools stop at the next tile. A single model forward pass cannot be interrupted: it finishes, then the next read stops the job;
+* when all slots are busy, a new job waits up to `SATQUERY_TOOL_QUEUE_WAIT_S` (30 s) and then gets a clear "server busy" tool error instead of queueing without limit;
+* on shutdown the app lifespan cancels all running jobs; worker threads are daemons so the process can exit.
+
+Remaining limit: one long model call (for example Florence-2 generation, about 20 s on CPU) keeps its slot until it returns. With the default 2 slots, two such stuck calls make new requests wait, then fail with "busy". Tools run in threads, not subprocesses; a subprocess would add per-call model loading, which the 16 GB laptop budget does not allow.
+
+## Database schema upgrades
+
+SQLite file `data/satquery.db`. `app/db/migrate.py` replaces bare `create_all`: it creates missing tables, adds **missing columns** that are nullable or have a plain default (after copying the file to `satquery.db.bak-<timestamp>`), and records `schema_info.version` (currently 1). A database from before versioning is adopted in place, never recreated. A new NOT NULL column without a default, or a database written by a newer app, stops start-up with an explanatory `SchemaMismatch` and leaves the file untouched. It does **not** detect changed column types, renames or drops; if the schema needs those, adopt Alembic at that point (stamp version 1 as the base). Recovery: stop the app, copy the newest `.bak-*` file over `satquery.db`.
+
+## Model files and integrity
+
+Weights live in `models/` (YOLO and fine-tuned weights, git-ignored) and the Hugging Face cache (Florence-2, SegFormer). `download_models` fetches the pretrained ones (needs internet); without it, a missing pretrained model fails with a clear tool error, never a crash. Optionally pin Hugging Face models with `SATQUERY_FLORENCE_REVISION` / `SATQUERY_SEGFORMER_REVISION` (commit hash). `python -m app.scripts.verify_models --write` (from `backend/`) records the SHA-256 of every weight file and the cached Hugging Face revisions in `models/model_manifest.json`; running it without `--write` later reports any change. These hashes are observed on your machine (trust on first use), not published checksums.
 
 ## Live satellite data (optional online mode)
 

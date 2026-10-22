@@ -37,7 +37,11 @@ class NoScenes(LiveError):
 
 class NoCloudFree(LiveError):
     def __init__(self, max_cloud: float, best: float | None) -> None:
-        best_txt = f" The clearest scene found still had {best:.0f}% cloud inside the box." if best is not None else ""
+        best_txt = (
+            f" The clearest scene found still had {best:.0f}% cloud inside the box."
+            if best is not None
+            else ""
+        )
         super().__init__(
             404,
             "no_cloud_free_scene",

@@ -181,10 +181,13 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
         }  # fmt: skip
     except Exception as exc:
         log.exception("turn failed", extra={"turn_id": turn_id})
-        finish("error", error=f"{type(exc).__name__}: {exc}")
+        finish("error", error=type(exc).__name__)
         yield {
             "event": "error",
-            "data": {"message": "The analysis failed unexpectedly. Please try again.", "detail": str(exc)},
+            "data": {
+                "message": "The analysis failed unexpectedly. Please try again.",
+                "detail": type(exc).__name__,
+            },
         }
 
 

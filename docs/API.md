@@ -8,12 +8,12 @@ All errors share one envelope:
 ```
 
 Codes you will meet: `validation_error` (422), `not_found` (404), `image_required` (400), `empty_file` (400),
-`file_too_large` (413), `unsupported_image` (415), `sample_files_missing` (404), `http_error`, `internal_error` (500).
+`file_too_large` (413), `unsupported_image` (415; also used for corrupt files and for images above `SATQUERY_MAX_IMAGE_PIXELS`, default 250 megapixels), `sample_files_missing` (404), `http_error`, `internal_error` (500).
 
 ## Images
 | Method | Path | Notes |
 |--------|------|-------|
-| POST | `/api/images` | multipart `file` (PNG/JPG/GeoTIFF, up to `SATQUERY_MAX_UPLOAD_MB`). Returns metadata incl. `kind` (rgb/multispectral/sar/grayscale), `band_names`, `crs`, `pixel_size_m`, `map` (`mode` geo/pixel and Leaflet bounds), `suggested_questions` |
+| POST | `/api/images` | multipart `file` (PNG/JPG/GeoTIFF, up to `SATQUERY_MAX_UPLOAD_MB`). Returns metadata incl. `kind` (rgb/multispectral/sar/grayscale), `band_names`, `crs`, `pixel_size_m`, `map` (`mode` and Leaflet bounds: `geo` = WGS84 lon/lat on the web map; `pixel` = image coordinates, used for plain PNG/JPG and also for georeferenced rasters that are rotated, south-up or visibly skewed in lon/lat, where overlays could not be placed faithfully; hectares are still computed for those), `suggested_questions` |
 | GET | `/api/images` / `/api/images/{id}` | list / metadata |
 | GET | `/api/images/{id}/preview?max_px=` | percentile-stretched PNG for display |
 | DELETE | `/api/images/{id}` | |
@@ -34,7 +34,12 @@ Provide `image_id` to start a session or `session_id` to continue one. Response 
 | `answer_token` | `text` |
 | `answer_replace` | `text` - the number guard replaced the streamed text with the template answer |
 | `answer_done` | `answer`, `composer` (`llm`/`template`), `composer_note`, `numbers_grounded`, `latency_ms`, `composer_ms`, `turn_id` |
-| `error` | `message`, `detail` |
+| `error` | `message`, `detail` (the exception class name only; the full trace is in the backend log, never in the response) |
+
+A failed tool does not stop the stream: its `tool_finished` has `status: "error"` and a plain-language `error`. Besides tool-specific
+messages, these come from the executor: *timed out after N s and was asked to stop* (`SATQUERY_TOOL_TIMEOUT_S`, default 300),
+*server is busy* (all `SATQUERY_TOOL_SLOTS` execution slots, default 2, are occupied, including by timed-out jobs that have not stopped yet;
+a new job waits up to `SATQUERY_TOOL_QUEUE_WAIT_S`, default 30 s), *was cancelled* (server shutting down).
 
 ## Sessions, overlays, reports
 | Method | Path | Notes |
@@ -55,6 +60,8 @@ Provide `image_id` to start a session or `session_id` to continue one. Response 
 | GET | `/api/evaluation/results` | contents of `evaluation/results/*.json` and chart PNG names |
 | GET | `/api/evaluation/charts/{name}` | chart PNG |
 | GET | `/health` | liveness, profile, version |
+
+There is no authentication or per-user isolation: every client that can reach the port sees every image and session. Run it on localhost only.
 
 ## Live satellite data (optional online mode)
 Needs internet; every other endpoint works offline. Errors use the usual envelope with codes `offline` (503),

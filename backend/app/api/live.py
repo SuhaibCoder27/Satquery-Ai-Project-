@@ -52,7 +52,9 @@ class FetchRequest(BaseModel):
 class CompareRequest(BaseModel):
     source: Source = "sentinel-2"
     bbox: BBox
-    before_date: str | None = Field(None, description="Compare with the clearest scene within 15 days of this date.")
+    before_date: str | None = Field(
+        None, description="Compare with the clearest scene within 15 days of this date."
+    )
     before_scene_id: str | None = None
     after_scene_id: str | None = Field(None, description="Default: the latest clear scene.")
     max_cloud: float = Field(30.0, ge=0, le=100)
@@ -100,11 +102,21 @@ def status() -> dict[str, Any]:
 def search(req: SearchRequest) -> dict[str, Any]:
     _require_enabled()
     start, end = _default_range()
-    scenes = service.search(req.source, req.bbox, req.start or start, req.end or end, req.max_cloud, req.limit)
-    return {"scenes": [s.model_dump() for s in scenes], "count": len(scenes), "area_km2": round(bbox_area_km2(req.bbox), 1)}
+    scenes = service.search(
+        req.source, req.bbox, req.start or start, req.end or end, req.max_cloud, req.limit
+    )
+    return {
+        "scenes": [s.model_dump() for s in scenes],
+        "count": len(scenes),
+        "area_km2": round(bbox_area_km2(req.bbox), 1),
+    }
 
 
-@router.post("/fetch", response_model=FetchOut, summary="Download just the box from one scene (or the latest clear one)")
+@router.post(
+    "/fetch",
+    response_model=FetchOut,
+    summary="Download just the box from one scene (or the latest clear one)",
+)
 def fetch(req: FetchRequest) -> FetchOut:
     _require_enabled()
     if req.scene_id:
@@ -192,7 +204,9 @@ def list_watch() -> list[dict[str, Any]]:
 def create_watch(body: WatchIn) -> dict[str, Any]:
     _require_enabled()
     return _watch_out(
-        watch.create_watch(body.name, body.bbox, body.index, body.direction, body.threshold_pct, body.max_cloud)
+        watch.create_watch(
+            body.name, body.bbox, body.index, body.direction, body.threshold_pct, body.max_cloud
+        )
     )
 
 
@@ -249,6 +263,3 @@ def ack_alert(check_id: str) -> Response:
     if not watch.acknowledge(check_id):
         raise NotFound("Alert", check_id)
     return Response(status_code=204)
-
-
-

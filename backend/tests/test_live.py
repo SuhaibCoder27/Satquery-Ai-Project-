@@ -77,7 +77,9 @@ def cat(monkeypatch: pytest.MonkeyPatch) -> FakeCatalogue:
 
 
 # --------------------------------------------------------------------------- synthetic scenes
-def _raster(path: Path, data: np.ndarray, px: float, bounds: tuple[float, float, float, float], nodata: Any) -> str:
+def _raster(
+    path: Path, data: np.ndarray, px: float, bounds: tuple[float, float, float, float], nodata: Any
+) -> str:
     h, w = data.shape
     with rasterio.open(
         path, "w", driver="GTiff", height=h, width=w, count=1, dtype=str(data.dtype), crs=CRS,
@@ -93,7 +95,9 @@ def _utm_bounds() -> tuple[float, float, float, float]:
     return (np.floor(x0 / 20) * 20 - pad, np.floor(y0 / 20) * 20 - pad, x1 + pad, y1 + pad)
 
 
-def make_s2_item(tmp: Path, days_ago: int, cloud_pct: float = 0.0, water_frac: float = 0.33, sid: str | None = None) -> Any:
+def make_s2_item(
+    tmp: Path, days_ago: int, cloud_pct: float = 0.0, water_frac: float = 0.33, sid: str | None = None
+) -> Any:
     sid = sid or f"S2X_{uuid.uuid4().hex[:8]}"
     d = tmp / sid
     d.mkdir(parents=True, exist_ok=True)
@@ -102,7 +106,13 @@ def make_s2_item(tmp: Path, days_ago: int, cloud_pct: float = 0.0, water_frac: f
     hrefs: dict[str, str] = {}
     water = np.zeros((h10, w10), bool)
     water[:, : int(w10 * water_frac)] = True
-    for band, key, px in [("B02", "blue", 10), ("B03", "green", 10), ("B04", "red", 10), ("B08", "nir", 10), ("B11", "swir16", 20)]:
+    for band, key, px in [
+        ("B02", "blue", 10),
+        ("B03", "green", 10),
+        ("B04", "red", 10),
+        ("B08", "nir", 10),
+        ("B11", "swir16", 20),
+    ]:
         step = px // 10
         wm = water[::step, ::step]
         arr = np.where(wm, _REFL["water"][band], _REFL["veg"][band]).astype(np.uint16)
@@ -162,7 +172,9 @@ def test_status_needs_no_network(client: TestClient) -> None:
     assert r["enabled"] and r["max_area_km2"] > 0 and "sentinel-2" in r["catalogues"]
 
 
-def test_search_lists_newest_first_and_hides_hrefs(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_search_lists_newest_first_and_hides_hrefs(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     old, new = make_s2_item(tmp_scenes, 20, 5), make_s2_item(tmp_scenes, 3, 10)
     cat.add(old)
     cat.add(new)
@@ -175,14 +187,18 @@ def test_search_lists_newest_first_and_hides_hrefs(client: TestClient, cat: Fake
     assert "hrefs" not in s0 and "tif" not in r.text  # server-side asset URLs are never exposed
 
 
-def test_search_cloud_filter_and_empty_message(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_search_cloud_filter_and_empty_message(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     cat.add(make_s2_item(tmp_scenes, 3, 80))
     r = post(client, "/search", source="sentinel-2", bbox=BBOX, max_cloud=20)
     assert r.status_code == 404 and r.json()["error"]["code"] == "no_scenes"
     assert "cloud" in r.json()["error"]["message"]
 
 
-def test_fetch_latest_skips_cloudy_scene_inside_box(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_fetch_latest_skips_cloudy_scene_inside_box(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     # Whole-scene cloud says 5% for both, but the newest one is cloudy over our box (SCL tells the truth).
     cloudy = make_s2_item(tmp_scenes, 2, cloud_pct=60)
     cloudy.properties["eo:cloud_cover"] = 5
@@ -196,7 +212,11 @@ def test_fetch_latest_skips_cloudy_scene_inside_box(client: TestClient, cat: Fak
     assert [s["scene_id"] for s in b["skipped"]] == [cloudy.id] and "cloud" in b["skipped"][0]["reason"]
     assert b["cloud_pct_bbox"] == 0 and b["valid_pct_bbox"] > 95
     img = b["image"]
-    assert img["sensor"] == "sentinel-2" and img["georeferenced"] and img["band_names"] == ["B02", "B03", "B04", "B08", "B11"]
+    assert (
+        img["sensor"] == "sentinel-2"
+        and img["georeferenced"]
+        and img["band_names"] == ["B02", "B03", "B04", "B08", "B11"]
+    )
     live = img["live"]
     assert live["scene_id"] == clear.id and live["date"] == clear.datetime.date().isoformat()
     assert live["catalogue"].startswith("Element84") and live["bbox"] == list(BBOX.values())
@@ -205,12 +225,16 @@ def test_fetch_latest_skips_cloudy_scene_inside_box(client: TestClient, cat: Fak
     assert client.get(img["preview_url"]).status_code == 200
 
 
-def test_cloud_pct_is_measured_inside_the_box(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_cloud_pct_is_measured_inside_the_box(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     sc = make_s2_item(tmp_scenes, 4, cloud_pct=30)
     cat.add(sc)
     r = post(client, "/fetch", source="sentinel-2", bbox=BBOX, scene_id=sc.id, max_cloud=100)
     assert r.status_code == 200, r.text
-    assert 10 < r.json()["cloud_pct_bbox"] < 30  # padding around the box is clear, so less than the tile's 30%
+    assert (
+        10 < r.json()["cloud_pct_bbox"] < 30
+    )  # padding around the box is clear, so less than the tile's 30%
 
 
 def test_no_cloud_free_scene_message(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
@@ -259,9 +283,15 @@ def test_area_too_large_is_rejected_before_any_network_call(client: TestClient, 
 
 def test_tiny_and_inverted_boxes_rejected(client: TestClient, cat: FakeCatalogue) -> None:
     tiny = {"west": 77.5, "south": 13.0, "east": 77.5005, "north": 13.0005}
-    assert post(client, "/fetch", source="sentinel-2", bbox=tiny).json()["error"]["code"] == "invalid_live_request"
+    assert (
+        post(client, "/fetch", source="sentinel-2", bbox=tiny).json()["error"]["code"]
+        == "invalid_live_request"
+    )
     inv = {"west": 77.6, "south": 13.0, "east": 77.5, "north": 13.1}
-    assert post(client, "/search", source="sentinel-2", bbox=inv).json()["error"]["code"] == "invalid_live_request"
+    assert (
+        post(client, "/search", source="sentinel-2", bbox=inv).json()["error"]["code"]
+        == "invalid_live_request"
+    )
 
 
 def test_offline_gives_clear_message_and_503(client: TestClient, cat: FakeCatalogue) -> None:
@@ -280,7 +310,9 @@ def test_offline_does_not_affect_the_rest_of_the_app(client: TestClient, cat: Fa
     assert client.get("/api/live/watch").status_code == 200
 
 
-def test_sentinel1_fetch_keeps_linear_power_and_marks_sar(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_sentinel1_fetch_keeps_linear_power_and_marks_sar(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     sc = make_s1_item(tmp_scenes, 3)
     cat.add(sc)
     r = post(client, "/fetch", source="sentinel-1", bbox=BBOX)
@@ -291,13 +323,23 @@ def test_sentinel1_fetch_keeps_linear_power_and_marks_sar(client: TestClient, ca
     assert b["image"]["live"]["orbit_state"] == "descending"
 
 
-def test_compare_runs_change_detection_on_two_dates(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_compare_runs_change_detection_on_two_dates(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     now = make_s2_item(tmp_scenes, 2, water_frac=0.55)
     then = make_s2_item(tmp_scenes, 62, water_frac=0.25)
     cat.add(now)
     cat.add(then)
     before_date = then.datetime.date().isoformat()
-    r = post(client, "/compare", source="sentinel-2", bbox=BBOX, before_date=before_date, index="ndwi", max_cloud=30)
+    r = post(
+        client,
+        "/compare",
+        source="sentinel-2",
+        bbox=BBOX,
+        before_date=before_date,
+        index="ndwi",
+        max_cloud=30,
+    )
     assert r.status_code == 200, r.text
     b = r.json()
     assert b["tool"] == "detect_change"
@@ -310,20 +352,29 @@ def test_compare_runs_change_detection_on_two_dates(client: TestClient, cat: Fak
     assert sess["image"]["id"] == b["after"]["id"] and sess["before_image"]["id"] == b["before"]["id"]
 
 
-def test_compare_needs_a_second_date_and_a_different_scene(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_compare_needs_a_second_date_and_a_different_scene(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     only = make_s2_item(tmp_scenes, 2)
     cat.add(only)
-    assert post(client, "/compare", source="sentinel-2", bbox=BBOX).json()["error"]["code"] == "invalid_live_request"
+    assert (
+        post(client, "/compare", source="sentinel-2", bbox=BBOX).json()["error"]["code"]
+        == "invalid_live_request"
+    )
     r = post(client, "/compare", source="sentinel-2", bbox=BBOX, before_date=only.datetime.date().isoformat())
     assert r.status_code == 404 and r.json()["error"]["code"] == "no_scenes"
 
 
-def test_compare_sentinel1_uses_flood_mapping_with_before_image(client: TestClient, cat: FakeCatalogue, tmp_scenes: Path) -> None:
+def test_compare_sentinel1_uses_flood_mapping_with_before_image(
+    client: TestClient, cat: FakeCatalogue, tmp_scenes: Path
+) -> None:
     after = make_s1_item(tmp_scenes, 2, flooded=True)
     before = make_s1_item(tmp_scenes, 14, flooded=False)
     cat.add(after)
     cat.add(before)
-    r = post(client, "/compare", source="sentinel-1", bbox=BBOX, before_date=before.datetime.date().isoformat())
+    r = post(
+        client, "/compare", source="sentinel-1", bbox=BBOX, before_date=before.datetime.date().isoformat()
+    )
     assert r.status_code == 200, r.text
     assert r.json()["tool"] == "map_flood_sar" and r.json()["metrics"]
 
@@ -367,7 +418,14 @@ def test_watch_baseline_then_alert_then_ack(client: TestClient, cat: FakeCatalog
     cat.add(first)
     w = client.post(
         "/api/live/watch",
-        json={"name": "Reservoir", "bbox": BBOX, "index": "ndwi", "direction": "increase", "threshold_pct": 30, "max_cloud": 20},
+        json={
+            "name": "Reservoir",
+            "bbox": BBOX,
+            "index": "ndwi",
+            "direction": "increase",
+            "threshold_pct": 30,
+            "max_cloud": 20,
+        },
     )
     assert w.status_code == 201, w.text
     wid = w.json()["id"]
@@ -414,7 +472,9 @@ def test_watch_waits_for_a_clear_scene(client: TestClient, cat: FakeCatalogue, t
     assert r["watch"]["baseline"] is None  # retried on the next run, not consumed
 
 
-def test_watch_offline_records_error_and_scheduler_never_raises(client: TestClient, cat: FakeCatalogue) -> None:
+def test_watch_offline_records_error_and_scheduler_never_raises(
+    client: TestClient, cat: FakeCatalogue
+) -> None:
     wid = client.post("/api/live/watch", json={"name": "Off", "bbox": BBOX}).json()["id"]
     cat.offline = True
     assert client.post(f"/api/live/watch/{wid}/check").status_code == 503
@@ -444,5 +504,11 @@ def test_due_watches_respect_the_daily_interval(client: TestClient) -> None:
 
 def test_openapi_documents_live_routes(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
-    for p in ("/api/live/search", "/api/live/fetch", "/api/live/compare", "/api/live/watch", "/api/live/alerts"):
+    for p in (
+        "/api/live/search",
+        "/api/live/fetch",
+        "/api/live/compare",
+        "/api/live/watch",
+        "/api/live/alerts",
+    ):
         assert p in paths

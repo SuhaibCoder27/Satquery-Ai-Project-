@@ -90,15 +90,13 @@ export default function About() {
           </p>
         </section>
 
-        <section className="panel p-4" aria-label="Team">
-          <h2 className="mb-2 text-base font-semibold">Team</h2>
-          <p className="mb-2 text-xs text-muted">Placeholders: replace these before submission (edit frontend/src/pages/About.tsx).</p>
-          <ul className="grid gap-2 md:grid-cols-2">
-            {["Team member 1", "Team member 2", "Team member 3", "Team member 4"].map((m) => (
-              <li key={m} className="rounded-md border border-dashed border-line px-3 py-2 text-muted">{m} — Name · Roll number · Role</li>
-            ))}
-          </ul>
-          <p className="mt-3 text-muted">Project guide: <span className="italic">[Guide name, designation]</span> · Institution: <span className="italic">[College / Department / Year]</span></p>
+        <section className="panel p-4" aria-label="Project">
+          <h2 className="mb-2 text-base font-semibold">Project</h2>
+          <p className="text-muted">
+            College engineering major project. Runs entirely on this machine: no cloud services, no paid APIs, and
+            no data leaves the laptop (the optional Live data tab is the only feature that contacts free public
+            satellite catalogues). Team and guide details are listed in the project report.
+          </p>
         </section>
       </div>
     </PageShell>

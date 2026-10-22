@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, create_engine
 
 from app.config import get_settings
 from app.db import models  # noqa: F401  (register tables)
@@ -40,7 +40,10 @@ def reset_engine() -> None:
 
 
 def init_db() -> None:
-    SQLModel.metadata.create_all(get_engine())
+    """Create tables, or upgrade an existing database in place (see ``app.db.migrate``)."""
+    from app.db.migrate import upgrade
+
+    upgrade(get_engine())
 
 
 @contextmanager
