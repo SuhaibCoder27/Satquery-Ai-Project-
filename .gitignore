@@ -47,3 +47,24 @@ Thumbs.db
 .vscode/
 .idea/
 *.tsbuildinfo
+
+# India change dataset: imagery and reference masks keep their own licences and are not committed
+data/india_change/pairs/
+
+# Extra safety: other venv names, databases, build output, caches
+venv/
+env/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+build/
+dist/
+.coverage
+htmlcov/
+evaluation/cache/
+evaluation/**/cache/
+.env.*
+!.env.example

@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-10-24T11:28:23+00:00",
+  "records": 0,
+  "counts": {
+    "urban_expansion": {
+      "dev": 0,
+      "heldout": 0
+    },
+    "vegetation_change": {
+      "dev": 0,
+      "heldout": 0
+    },
+    "water_change": {
+      "dev": 0,
+      "heldout": 0
+    },
+    "flood": {
+      "dev": 0,
+      "heldout": 0
+    }
+  },
+  "heldout_total": 0,
+  "minimum_per_category": 3,
+  "minimum_total": 10,
+  "gaps": [
+    "urban_expansion: 0 held-out pair(s), at least 3 needed to report it",
+    "vegetation_change: 0 held-out pair(s), at least 3 needed to report it",
+    "water_change: 0 held-out pair(s), at least 3 needed to report it",
+    "flood: 0 held-out pair(s), at least 3 needed to report it",
+    "total held-out pairs: 0, at least 10 needed"
+  ],
+  "ready_to_report": false
+}

@@ -111,3 +111,12 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - `pip-audit` (run from a throw-away venv against `pip freeze`, nothing in the project environment changed): 3 of 126 packages have advisories (pillow 12.3.0: 37, fix 13.0.0; filelock 3.32.3: 3, fix 4.2.1; certifi 2026.7.22: 1, fix 2026.10.19); torch/torchvision (local CPU builds) cannot be audited. No dependency was upgraded.
 
 - Gates at commit time (Phases 10 and 11 together, 2026-12-04): pytest 378 passed, ruff check clean, ruff format 102 files already formatted, mypy 75 files no issues, tsc 0 errors, eslint clean, vitest 26 passed (6 files), production build OK.
+
+## Phase 11 - India Geo-Intelligence (specification and tooling; no real data yet)
+- Reviewed the repository first: 40 changed or new paths preserved, `before.tif` / `after.tif` and their History session left untouched, and both earlier regressions confirmed covered (`test_tiling_counts.py` 3 tests, `test_disconnect.py` 9 tests).
+- `docs/INDIA_DATASET.md`: categories, manifest schema, validation and leakage rules, labelling protocol, split and pre-registration workflow, minimum design (3 held-out pairs per category, 10 in total, 16 pairs at least), provenance and licence status (what was verified and what was not), what is needed from the team.
+- `evaluation/scripts/india_change.py` extends the `eval_change.py` workflow (reuses `mask_scores` and `predicted_mask`): `status`, `validate`, `scaffold`, `rasterize`, `tune` (dev only), `freeze`, `evaluate`. Writes `evaluation/results/india_change_*.json`.
+- Real Indian results: **none**. `data/india_change/` is empty; `status` reports 0 pairs and `evaluate` exits 2 without writing results. Nothing was downloaded or invented.
+- Tests: `backend/tests/test_india_change.py` (44) on synthetic fixtures that the validator rejects as real data unless a test-only switch is passed.
+- Licence facts checked on the web: Copernicus Sentinel data licence (verified); OSCD change maps CC BY-NC-SA (verified), its city list not verified; Sen1Floods11 licence and Indian coverage not verified.
+- Gates: see the Phase 10 gates line (both phases were checked together before committing).
