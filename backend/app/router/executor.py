@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -66,10 +67,16 @@ def execute_plan(
     before_image_id: str | None,
     registry: ToolRegistry,
     deadline: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> Iterator[StepOutcome]:
-    """Yield a ``running`` outcome before each tool and a final ``ok``/``error`` outcome after it."""
+    """Yield a ``running`` outcome before each tool and a final ``ok``/``error`` outcome after it.
+
+    ``cancel_event`` is set when the client has gone away: the running tool is asked to stop and later steps are skipped.
+    """
     timeout = get_settings().tool_timeout_s
     for i, call in enumerate(plan.steps, start=1):
+        if cancel_event is not None and cancel_event.is_set():
+            return
         args = inject_args(call.tool, call.args, registry, before_image_id)
         out = StepOutcome(step=i, tool=call.tool, args=call.args, status="running")
         yield out
@@ -83,7 +90,9 @@ def execute_plan(
             continue
         t0 = time.perf_counter()
         try:
-            out.result = get_runner().run(registry.get(call.tool).run, image_id, timeout=timeout, **args)
+            out.result = get_runner().run(
+                registry.get(call.tool).run, image_id, timeout=timeout, cancel=cancel_event, **args
+            )
             out.status = "ok"
         except JobTimeout:
             out.status, out.error = (

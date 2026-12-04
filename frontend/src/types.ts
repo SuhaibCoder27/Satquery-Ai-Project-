@@ -187,6 +187,49 @@ export interface EvalResults {
   how_to_run: string[];
 }
 
+export type CheckLevel = "ok" | "warn" | "error";
+
+export interface CompatCheck {
+  id: string;
+  level: CheckLevel;
+  message: string;
+}
+
+export interface CompatImage {
+  id: string;
+  filename: string;
+  kind: string;
+  sensor: string;
+  width: number;
+  height: number;
+  crs: string | null;
+  georeferenced: boolean;
+  pixel_size_m: number | null;
+  bounds_wgs84: number[] | null;
+  band_names: string[];
+  date: string | null;
+}
+
+export interface CompatReport {
+  can_run: boolean;
+  status: "compatible" | "compatible_with_warnings" | "incompatible";
+  checks: CompatCheck[];
+  available_indices: string[];
+  recommended_index: string | null;
+  before: CompatImage;
+  after: CompatImage;
+}
+
+export type ChangeIndex = "auto" | "ndvi" | "ndwi" | "ndbi" | "rgb";
+
+export interface CompareBody {
+  before_image_id: string;
+  after_image_id: string;
+  index: ChangeIndex;
+  threshold?: number;
+  include_index_overlay?: boolean;
+}
+
 export type SseEvent = { event: string; data: Record<string, unknown> };
 
 // ---- live satellite data (optional online mode) ----------------------------------------

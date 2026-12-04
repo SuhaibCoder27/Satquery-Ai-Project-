@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.api.streaming import format_event, stream_events
 from app.core.errors import APIError, NotFound
 from app.core.orchestrator import Event, create_session, run_turn
 from app.db.models import ChatSession
@@ -31,7 +31,7 @@ class ChatRequest(BaseModel):
 
 def sse(events: Iterator[Event]) -> Iterator[str]:
     for ev in events:
-        yield f"event: {ev['event']}\ndata: {json.dumps(ev['data'], default=str)}\n\n"
+        yield format_event(ev)
 
 
 @router.post(
@@ -66,7 +66,7 @@ def chat(req: ChatRequest) -> StreamingResponse:
         except ImageError as exc:
             raise APIError(404, "not_found", str(exc)) from exc
     return StreamingResponse(
-        sse(run_turn(session_id, question)),
+        stream_events(lambda cancel: run_turn(session_id, question, cancel_event=cancel)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )

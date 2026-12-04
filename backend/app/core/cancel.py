@@ -69,7 +69,16 @@ class BoundedRunner:
         with self._lock:
             return len(self._tokens)
 
-    def run(self, fn: Callable[..., T], *args: Any, timeout: float, **kwargs: Any) -> T:
+    def run(
+        self,
+        fn: Callable[..., T],
+        *args: Any,
+        timeout: float,
+        cancel: threading.Event | None = None,
+        **kwargs: Any,
+    ) -> T:
+        """Run ``fn`` in a worker thread. ``cancel`` is set when the caller no longer wants the result (the client
+        disconnected): the job is then asked to stop and ``ToolCancelled`` is raised at once."""
         if not self._sem.acquire(timeout=self.queue_wait_s):
             raise Busy("The server is busy with other analyses. Please try again in a moment.")
         token = CancelToken()
@@ -91,9 +100,14 @@ class BoundedRunner:
                 done.set()
 
         threading.Thread(target=target, daemon=True, name="tool-job").start()
-        if not done.wait(timeout):
-            token.cancel()
-            raise JobTimeout()
+        deadline = time.monotonic() + timeout
+        while not done.wait(max(0.0, min(0.1, deadline - time.monotonic()))):
+            if cancel is not None and cancel.is_set():
+                token.cancel()
+                raise ToolCancelled("the request was cancelled")
+            if time.monotonic() >= deadline:
+                token.cancel()
+                raise JobTimeout()
         if "error" in box:
             raise box["error"]
         return box["value"]  # type: ignore[no-any-return]

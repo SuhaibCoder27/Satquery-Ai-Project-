@@ -63,6 +63,22 @@ a new job waits up to `SATQUERY_TOOL_QUEUE_WAIT_S`, default 30 s), *was cancelle
 
 There is no authentication or per-user isolation: every client that can reach the port sees every image and session. Run it on localhost only.
 
+## Change Intelligence Studio (two-image comparison)
+- `GET /api/change/compatibility?before_image_id=&after_image_id=&index=auto|ndvi|ndwi|ndbi|rgb` - read-only pre-flight
+  (no pixels read). Returns `can_run`, `status` (`compatible` / `compatible_with_warnings` / `incompatible`), a list of
+  `checks` (`{id, level: ok|warn|error, message}`: same image, SAR/optical mix, georeferenced vs plain, footprint overlap,
+  CRS and size differences, index bands, cloud-mask caveat), `available_indices`, `recommended_index` and a summary of both
+  images (CRS, pixel size, bounds, bands, acquisition date when known).
+- `POST /api/change/compare` body `{before_image_id, after_image_id, index?, threshold?, method?, include_index_overlay?}` -
+  refuses incompatible pairs with `422 incompatible_images` (the report is in `error.details`), otherwise streams the same
+  events as `/api/chat`. The plan is fixed (`detect_change`, plus `spectral_index` on the after image for NDVI/NDWI/NDBI),
+  so no LLM router is involved; the answer is still composed and number-checked, and the session appears in History and
+  can be exported with `POST /api/reports/{session_id}`.
+- Turn `status` is now `running | done | error | cancelled`. Closing the stream (the Cancel / Stop button) stops the running tool at its
+  next raster read and saves the turn as `cancelled`; turns an earlier server left `running` are closed as `error` ("Interrupted") at start-up.
+- `detect_change` metrics now also carry `total_pixels`, `valid_coverage_percent`, `excluded_pixels`, `crs`, `pixel_size_m`,
+  `bounds_wgs84`, `area_basis`, `before_image`, `after_image`, `before_date`, `after_date` (null when unknown).
+
 ## Live satellite data (optional online mode)
 Needs internet; every other endpoint works offline. Errors use the usual envelope with codes `offline` (503),
 `area_too_large` (422), `no_scenes` (404), `no_cloud_free_scene` (404), `partial_coverage` (422),

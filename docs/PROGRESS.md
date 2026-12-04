@@ -88,3 +88,26 @@ Seven tools behind the registry contract (`ToolResult` with latency, model name/
 - Integrity: optional Hugging Face revision pins, `app.scripts.verify_models` (observed SHA-256 manifest). `pip-audit` not installed; not run.
 - Other fixes: Ollama default URL `127.0.0.1` (about 2 s per call faster on Windows), `prepare_demo` extension handling, docs corrected (`API`, `ARCHITECTURE`, `TRAINING`, `USER_GUIDE`, `SAMPLE_MANIFEST`; earlier note that `prepare_demo` warms models was wrong: `dev.ps1 -Demo` does).
 - Gates: pytest 237 passed, ruff check (backend, scripts, evaluation), ruff format 91 files, mypy 71 files, tsc 0 errors, eslint clean, vitest 15 passed, build OK.
+
+## Phase 10 - Stabilisation and Change Intelligence Studio
+- Baseline: the uncommitted Phase 9 work (semantic number guard, Pillow format allow-list, YOLO predict lock, their tests) was left as written. Two defects in it were fixed: a variable-name clash in `orchestrator.py` that failed mypy, and one unformatted test file.
+- New `geo/compat.py` + `GET /api/change/compatibility`: read-only pre-flight (same image, SAR/optical mix, georeferenced vs plain, footprint overlap, CRS/size differences, index bands, cloud-mask caveat). Alignment itself is unchanged (`read_aligned` warps the before image onto the after grid).
+- New `POST /api/change/compare` (SSE, same events as chat) using a fixed plan via `run_turn(..., fixed_plan=...)`: no router, same persistence, composer, number guard, History and PDF. Optional second step maps the after-image spectral index.
+- `detect_change` metrics extended (additive): total/valid/excluded pixels, valid coverage %, CRS, pixel size, bounds, area basis, input names and dates (null unless a live-catalogue image), plus limitations ("observed change, not a confirmed event"; "approximate" for geographic CRS).
+- Frontend: Change studio page (`/change`), `lib/change.ts` (pure logic, tested), store `runStream`/`compare` (the chat stream code was extracted, behaviour unchanged).
+- Scoring: `evaluation/scripts/eval_change.py` -> `evaluation/results/change_synthetic.json` (precision/recall/F1/IoU on SYNTHETIC rasters with exactly known changes; `real_world_accuracy` is null on purpose).
+- Tests: `test_change_studio.py` (22), `test_eval_change.py` (6), `lib/change.test.ts` (7).
+- Known limits: no cloud/shadow mask is applied (only nodata is excluded) and the Studio says so; geographic-CRS areas use the existing centre-latitude approximation; SAR pairs are redirected to flood mapping; no real-pair accuracy has been measured; the UI has NOT been inspected in a browser (extension not connected) and the new page was only type-checked, linted, unit-tested and built.
+
+### Phase 10 browser validation and pre-commit audit
+- Validated in a real headless Chrome driven over the DevTools protocol (extension not connected; no dependency added): rendering, console, upload, compatibility panel, settings, streamed progress, metrics, overlays, layer toggles, swipe, cancellation, PDF, History, reopening a session, chat. Not covered: a visual check at phone width, other browsers, keyboard-only use beyond native controls.
+- Defects found by that run and fixed, each with a regression test:
+  1. **Per-tile sums double-counted edge strips.** `make_tiles(..., 0.0)` still aligns the last tile to the far edge, so `spectral_index` and `detect_change` counted overlapping pixels twice on any image above 1024 px that is not a multiple of 1024 (a 1500x1300 image reported 4,194,304 valid pixels instead of 1,950,000; valid coverage showed 124%). New `partition_tiles`; used by the summing loops only. Existing numbers for larger images were affected before this fix.
+  2. **Cancelling did not stop the server.** A dropped stream let the job run to completion (about 22 s of CPU on a 20-megapixel pair) while holding a tool slot, and left the turn `running` forever. Now: `BoundedRunner.run(cancel=...)`, `api/streaming.py` (cancels the job when the response task is cancelled), turn status `cancelled`, and start-up closes turns an earlier server left running (`abandon_stale_turns`). Measured after the fix: CPU +0.0 s immediately after the drop.
+  3. The Studio's form controls used a CSS class that does not exist (`input`, the real one is `field`).
+  4. An index chosen for one pair (e.g. NDBI) stayed selected invisibly after switching to a pair without SWIR.
+  5. The NDVI heatmap hid the change map on screen and in the PDF evidence image (heatmaps now start hidden when a change layer exists; the PDF draws heatmap, mask, change, boxes in that order).
+  6. A doubled "was not found" message on the change endpoints.
+- `pip-audit` (run from a throw-away venv against `pip freeze`, nothing in the project environment changed): 3 of 126 packages have advisories (pillow 12.3.0: 37, fix 13.0.0; filelock 3.32.3: 3, fix 4.2.1; certifi 2026.7.22: 1, fix 2026.10.19); torch/torchvision (local CPU builds) cannot be audited. No dependency was upgraded.
+
+- Gates at commit time (Phases 10 and 11 together, 2026-12-04): pytest 378 passed, ruff check clean, ruff format 102 files already formatted, mypy 75 files no issues, tsc 0 errors, eslint clean, vitest 26 passed (6 files), production build OK.

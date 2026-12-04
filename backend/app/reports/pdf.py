@@ -34,8 +34,16 @@ def _hex_rgb(c: str) -> tuple[int, int, int]:
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
 
 
+# Draw order of evidence layers, bottom to top. Overlays are saved in tool order, so without this a heatmap added by a
+# later tool would cover the change map (or detection masks) that the answer is actually about.
+_DRAW_ORDER = {"heatmap": 0, "mask": 1, "change": 2, "boxes": 3}
+
+
 def render_evidence(info: ImageInfo, overlays: list[OverlayRecord]) -> bytes:
     """Preview of the image with the turn's overlays drawn on top (PNG bytes)."""
+    overlays = sorted(
+        overlays, key=lambda o: _DRAW_ORDER.get(o.layer_type, 1)
+    )  # stable: ties keep tool order
     store = get_image_store()
     base = Image.open(io.BytesIO(store.preview_png(info, MAX_EVIDENCE_PX))).convert("RGBA")
     w, h = base.size

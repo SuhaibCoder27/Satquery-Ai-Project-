@@ -1,7 +1,8 @@
 import { create } from "zustand";
 
-import { ApiError, api, streamChat } from "./api";
+import { ApiError, api, streamChat, streamCompare } from "./api";
 import type {
+  CompareBody,
   ImageInfo,
   OverlayInfo,
   PlanInfo,
@@ -66,14 +67,24 @@ export function applyEvent(turn: TurnState, ev: SseEvent): TurnState {
   }
 }
 
-/** Default visibility: everything is shown except threshold masks that accompany a heatmap. */
+/**
+ * Default visibility: everything is shown except threshold masks that accompany a heatmap, and heatmaps that would
+ * cover a change map (the change map is the evidence; the index heatmap is context the user can switch on).
+ */
 export function defaultLayers(turn: TurnState): Record<string, LayerState> {
   const hasHeatmap = turn.overlays.some((o) => o.layer_type === "heatmap");
+  const hasChange = turn.overlays.some((o) => o.layer_type === "change");
   const out: Record<string, LayerState> = {};
   for (const ov of turn.overlays) {
-    out[ov.id] = { visible: !(hasHeatmap && ov.layer_type === "mask"), opacity: ov.opacity };
+    const hidden = (hasHeatmap && ov.layer_type === "mask") || (hasChange && ov.layer_type === "heatmap");
+    out[ov.id] = { visible: !hidden, opacity: ov.opacity };
   }
   return out;
+}
+
+/** A saved turn is only "running" while the server says so; cancelled and interrupted turns are shown as errors. */
+export function turnStatus(status: string): TurnState["status"] {
+  return status === "done" ? "done" : status === "running" ? "running" : "error";
 }
 
 function turnFromDetail(t: SessionDetail["turns"][number]): TurnState {
@@ -81,7 +92,7 @@ function turnFromDetail(t: SessionDetail["turns"][number]): TurnState {
     id: t.id,
     question: t.question,
     answer: t.answer,
-    status: t.status === "done" ? "done" : t.status === "error" ? "error" : "running",
+    status: turnStatus(t.status),
     plan: {
       router: (t.plan.source as "llm" | "fallback") ?? "fallback",
       fallback_reason: t.plan.fallback_reason ?? null,
@@ -114,6 +125,9 @@ function turnFromDetail(t: SessionDetail["turns"][number]): TurnState {
 
 type Theme = "light" | "dark";
 
+/** Starts one server-sent-event stream; the store feeds every event into the in-flight turn. */
+type StreamOpener = (onEvent: (e: SseEvent) => void, signal: AbortSignal) => Promise<void>;
+
 interface State {
   image: ImageInfo | null;
   before: ImageInfo | null;
@@ -133,6 +147,8 @@ interface State {
   setImages: (image: ImageInfo, before?: ImageInfo | null, suggestions?: string[]) => void;
   upload: (file: File, role: "image" | "before") => Promise<void>;
   ask: (question: string) => Promise<void>;
+  compare: (body: CompareBody) => Promise<void>;
+  runStream: (label: string, open: StreamOpener) => Promise<void>;
   cancel: () => void;
   loadSession: (id: string) => Promise<void>;
   newSession: () => void;
@@ -199,8 +215,20 @@ export const useStore = create<State>((set, get) => ({
   },
 
   ask: async (question) => {
-    const { image, before, sessionId, busy } = get();
-    if (!image || busy || !question.trim()) return;
+    const { image, before, sessionId } = get();
+    if (!image) return;
+    await get().runStream(question, (onEvent, signal) =>
+      streamChat({ question, session_id: sessionId ?? undefined, image_id: image.id, before_image_id: before?.id }, onEvent, signal),
+    );
+  },
+
+  compare: async (body) => {
+    get().newSession(); // every comparison is its own saved session
+    await get().runStream("Compare before and after", (onEvent, signal) => streamCompare(body, onEvent, signal));
+  },
+
+  runStream: async (question, open) => {
+    if (get().busy || !question.trim()) return;
     const ctl = new AbortController();
     const placeholder: TurnState = { id: `pending-${Date.now()}`, question, answer: "", status: "running", steps: [], overlays: [] };
     set((s) => ({ busy: true, error: null, abort: ctl, turns: [...s.turns, placeholder], activeTurnId: placeholder.id, selectedFeature: null }));
@@ -213,8 +241,7 @@ export const useStore = create<State>((set, get) => ({
         return { turns, activeTurnId: next.id };
       });
     try {
-      await streamChat(
-        { question, session_id: sessionId ?? undefined, image_id: image.id, before_image_id: before?.id },
+      await open(
         (ev) => {
           if (ev.event === "turn_started") {
             const d = ev.data as { turn_id: string; session_id: string };

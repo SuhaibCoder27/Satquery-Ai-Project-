@@ -336,7 +336,7 @@ export default function MapView() {
         <Readout image={image} />
         {before && <SwipeLine image={image} />}
       </MapContainer>
-      <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex gap-2">
+      <div className="pointer-events-none absolute left-14 top-3 z-[1000] flex gap-2">
         <Badge tone="accent">{image.filename}</Badge>
         {before && <Badge tone="warn">before image loaded</Badge>}
       </div>

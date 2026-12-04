@@ -123,3 +123,41 @@ def test_ollama_default_url_uses_ipv4_loopback():
     from app.config import Settings
 
     assert Settings.model_fields["ollama_url"].default == "http://127.0.0.1:11434"
+
+
+# --- Pillow decodes by content, not extension: only the formats the app advertises may be opened ---------------
+def _save(path: Path, fmt: str) -> Path:
+    from PIL import Image
+
+    Image.new("RGB" if fmt != "GIF" else "P", (8, 6)).save(path, format=fmt)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("fmt", "name"), [("PNG", "a.png"), ("JPEG", "a.jpg"), ("BMP", "a.bmp"), ("WEBP", "a.webp")]
+)
+def test_supported_image_formats_still_open(tmp_path, fmt, name):
+    info = inspect_image(_save(tmp_path / name, fmt))
+    assert (info.width, info.height) == (8, 6) and info.kind == "rgb"
+    assert get_image_store().add_file(tmp_path / name).id  # also readable through the store (decode path)
+
+
+@pytest.mark.parametrize(
+    ("real_format", "disguised_as"),
+    [("GIF", "innocent.png"), ("TIFF", "innocent.jpg"), ("GIF", "innocent.webp"), ("PPM", "innocent.bmp")],
+)
+def test_files_in_unsupported_formats_are_rejected_even_when_renamed(tmp_path, real_format, disguised_as):
+    """GIF / TIFF / PPM decoders carry most of the Pillow advisories; they must not be reachable by renaming."""
+    from PIL import Image
+
+    p = tmp_path / disguised_as
+    Image.new("RGB" if real_format != "GIF" else "P", (8, 6)).save(p, format=real_format)
+    with pytest.raises(ImageError, match="Could not read"):
+        inspect_image(p)
+
+
+def test_xbm_text_disguised_as_png_is_rejected(tmp_path):
+    p = tmp_path / "x.png"
+    p.write_text("#define t_width 8\n#define t_height 8\nstatic char t_bits[] = {0x00};\n")
+    with pytest.raises(ImageError):
+        inspect_image(p)

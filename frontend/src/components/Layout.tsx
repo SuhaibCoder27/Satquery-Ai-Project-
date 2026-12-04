@@ -8,6 +8,7 @@ import { Badge } from "./ui";
 
 const NAV = [
   { to: "/", label: "Analyse", end: true },
+  { to: "/change", label: "Change studio" },
   { to: "/live", label: "Live data" },
   { to: "/watch", label: "Watch areas" },
   { to: "/history", label: "History" },

@@ -18,7 +18,7 @@ from app.geo.analysis import (
 )
 from app.geo.loader import read_bands
 from app.geo.render import colormap_swatches, heatmap_rgba, mask_rgba
-from app.geo.tiling import make_tiles
+from app.geo.tiling import partition_tiles
 from app.geo.transform import pixels_to_hectares
 from app.tools._common import load_info, num
 from app.tools.base import LegendItem, Tool, ToolError, ToolResult
@@ -65,7 +65,7 @@ class SpectralIndexTool(Tool):
         n_valid = n_above = 0
         total = 0.0
         vmin, vmax = np.inf, -np.inf
-        for t in make_tiles(info.width, info.height, 1024, 0.0):
+        for t in partition_tiles(info.width, info.height, 1024):
             a, b = read_bands(info, [ia, ib], window=t.window)
             v = normalized_difference(a, b)
             ok = v[np.isfinite(v)]

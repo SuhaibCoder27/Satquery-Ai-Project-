@@ -184,3 +184,102 @@ def test_executor_reports_busy_when_slots_are_exhausted(monkeypatch, tmp_path):
     out = list(executor.execute_plan(Plan(steps=[ToolCall(tool="quick")]), iid, None, reg))
     assert out[-1].status == "ok"
     executor.reset_runner()
+
+
+# --- shared model objects must not be entered concurrently ------------------------------------------------
+class _ProbeYolo:
+    """Fake YOLO that records how many predict() calls overlap in time."""
+
+    names = {0: "plane", 1: "ship"}
+
+    def __init__(self):
+        self.active = 0
+        self.peak = 0
+        self._lock = threading.Lock()
+
+    def predict(self, img, **kw):
+        with self._lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        time.sleep(0.05)
+        with self._lock:
+            self.active -= 1
+        from types import SimpleNamespace
+
+        import numpy as np
+
+        a = np.zeros((0, 7))
+        return [SimpleNamespace(obb=None, rows=a)]
+
+
+def test_two_detections_never_run_predict_on_the_shared_model_at_the_same_time(tmp_path):
+    """A timed-out detection that is still finishing must not overlap with the next request's predict() call."""
+    from app.core.model_manager import LoadedModel, ModelSpec, get_model_manager, reset_model_manager
+    from app.tools import detect
+    from app.tools.base import reset_registry
+
+    probe = _ProbeYolo()
+    mm = get_model_manager()
+    mm.register(
+        ModelSpec(
+            detect.MODEL_KEY, "probe", "test",
+            lambda: LoadedModel(probe, "probe", "0", False, "cpu", {"names": probe.names}),
+            lambda: (False, ""),
+        )
+    )  # fmt: skip
+    mm.unload(detect.MODEL_KEY)
+    try:
+        iid = (
+            get_image_store().add_file(make_png(tmp_path / "big.png", 1000, 2200)).id
+        )  # several tiles per call
+        runner = BoundedRunner(2, queue_wait_s=10.0)
+        threads = [
+            threading.Thread(target=lambda: runner.run(detect.DetectTool().run, iid, timeout=30))
+            for _ in range(2)
+        ]
+        [t.start() for t in threads]
+        [t.join(timeout=30) for t in threads]
+        assert probe.peak == 1, "predict() on the shared model overlapped between two jobs"
+    finally:
+        reset_model_manager()
+        reset_registry()
+
+
+def test_a_burst_of_callers_while_all_slots_are_stuck_creates_no_extra_work():
+    """30 simultaneous requests against 2 stuck jobs: every one is rejected cleanly, none starts a worker thread."""
+    r = BoundedRunner(2, queue_wait_s=0.2)
+    for _ in range(2):
+        with pytest.raises(JobTimeout):
+            r.run(stubborn, 1.5, timeout=0.05)
+    assert r.running == 2
+    base = sum(t.name == "tool-job" for t in threading.enumerate())
+    outcomes: list[str] = []
+    lock = threading.Lock()
+
+    def caller() -> None:
+        try:
+            r.run(lambda: "ran", timeout=1)
+            res = "ran"
+        except Busy:
+            res = "busy"
+        with lock:
+            outcomes.append(res)
+
+    ts = [threading.Thread(target=caller) for _ in range(30)]
+    t0 = time.monotonic()
+    [t.start() for t in ts]
+    peak_workers = max(sum(t.name == "tool-job" for t in threading.enumerate()) for _ in range(20))
+    [t.join(timeout=5) for t in ts]
+    assert outcomes.count("busy") == 30 and "ran" not in outcomes
+    assert peak_workers <= base, "rejected callers must not spawn worker threads"
+    assert time.monotonic() - t0 < 1.4  # all rejected together after the short wait, not one after another
+    assert r.wait_idle(3.0) and r.run(lambda: "ok", timeout=2) == "ok"
+
+
+def test_the_late_result_of_an_abandoned_job_never_reaches_a_later_request():
+    r = BoundedRunner(2, queue_wait_s=1.0)
+    with pytest.raises(JobTimeout):
+        r.run(lambda: (time.sleep(0.3), "STALE")[1], timeout=0.05)
+    assert r.run(lambda: "fresh", timeout=2) == "fresh"
+    assert r.wait_idle(2.0)  # the abandoned job finished and its value was dropped
+    assert r.run(lambda: "fresh-2", timeout=2) == "fresh-2"

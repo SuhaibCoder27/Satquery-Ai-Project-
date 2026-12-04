@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from collections.abc import Iterator
 from typing import Any
 
+from sqlmodel import select
+
 from app.composer.composer import Composition, compose_stream
 from app.composer.numcheck import allowed_numbers, find_violations
+from app.composer.semantics import semantic_issues
 from app.composer.template import results_payload
 from app.config import get_settings
 from app.core.logging import get_logger
@@ -18,7 +22,7 @@ from app.geo.overlays import attach_to_turn
 from app.geo.store import get_image_store
 from app.router.executor import StepOutcome, execute_plan
 from app.router.llm_router import route
-from app.router.plan import RouteContext
+from app.router.plan import Plan, RouteContext
 from app.tools.base import ToolResult, get_registry
 
 log = get_logger("orchestrator")
@@ -62,8 +66,34 @@ def create_session(image_id: str, before_image_id: str | None, title: str = "") 
     return s
 
 
-def run_turn(session_id: str, question: str) -> Iterator[Event]:
-    """Generator of ``{"event": name, "data": {...}}`` dicts for one question."""
+def _close_cancelled(turn_id: str, started: float) -> None:
+    """Close a turn and any tool run still marked running; never overwrites a turn that already finished."""
+    note = "Cancelled: the client stopped the request."
+    with session_scope() as db:
+        t = db.get(Turn, turn_id)
+        if t is None or t.status != "running":
+            return
+        t.status, t.error = "cancelled", note
+        t.latency_ms = round((time.perf_counter() - started) * 1000, 1)
+        db.add(t)
+        for run in db.exec(select(ToolRun).where(ToolRun.turn_id == turn_id, ToolRun.status == "running")):
+            run.status, run.error = "error", note
+            db.add(run)
+        db.commit()
+
+
+def run_turn(
+    session_id: str,
+    question: str,
+    fixed_plan: Plan | None = None,
+    cancel_event: threading.Event | None = None,
+) -> Iterator[Event]:
+    """Generator of ``{"event": name, "data": {...}}`` dicts for one question.
+
+    ``fixed_plan`` skips the router (used by the Change Studio, whose tool and arguments the user chose explicitly).
+    ``cancel_event`` is set when the client has gone away: running work is asked to stop and the turn is saved as
+    "cancelled" (an abandoned stream is closed with the same result).
+    """
     t_start = time.perf_counter()
     t_deadline = time.monotonic() + get_settings().chat_timeout_s
     store, registry = get_image_store(), get_registry()
@@ -81,7 +111,11 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
     with session_scope() as db:
         db.add(Turn(id=turn_id, session_id=session_id, question=question))
         db.commit()
-    yield {"event": "turn_started", "data": {"turn_id": turn_id, "session_id": session_id}}
+    try:
+        yield {"event": "turn_started", "data": {"turn_id": turn_id, "session_id": session_id}}
+    except GeneratorExit:
+        _close_cancelled(turn_id, t_start)
+        raise
 
     def finish(status: str, **fields: Any) -> None:
         with session_scope() as db:
@@ -94,12 +128,18 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
                 db.add(t)
                 db.commit()
 
+    def cancelled() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
+
+    def finish_cancelled() -> None:
+        _close_cancelled(turn_id, t_start)
+
     try:
         image = store.require(image_id)
         ctx = RouteContext(image=image, before_image=store.get(before_id) if before_id else None)
 
         # 1. route
-        plan = route(question, ctx, registry)
+        plan = fixed_plan or route(question, ctx, registry)
         with session_scope() as db:
             t = db.get(Turn, turn_id)
             if t:
@@ -119,7 +159,9 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
         outcomes: dict[int, StepOutcome] = {}
         run_ids: dict[int, str] = {}
         overlay_ids: list[str] = []
-        for o in execute_plan(plan, image_id, before_id, registry, deadline=t_deadline):
+        for o in execute_plan(
+            plan, image_id, before_id, registry, deadline=t_deadline, cancel_event=cancel_event
+        ):
             outcomes[o.step] = o
             if o.status == "running":
                 run_ids[o.step] = uuid.uuid4().hex[:12]
@@ -146,8 +188,15 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
                     db.commit()
             if o.result:
                 overlay_ids += [ov.id for ov in o.result.overlays]
+            if cancelled():  # nobody is listening any more: save the state and stop, do not compose an answer
+                attach_to_turn(overlay_ids, turn_id)
+                finish_cancelled()
+                return
             yield {"event": "tool_finished", "data": outcome_event(o)}
         attach_to_turn(overlay_ids, turn_id)
+        if cancelled():
+            finish_cancelled()
+            return
         ordered = [outcomes[k] for k in sorted(outcomes)]
 
         # 3. compose
@@ -155,6 +204,9 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
         answer = ""
         comp: Composition | None = None
         for kind, payload in compose_stream(question, plan, ordered):
+            if cancelled():
+                finish_cancelled()
+                return
             if kind == "token":
                 answer += str(payload)
                 yield {"event": "answer_token", "data": {"text": payload}}
@@ -169,7 +221,11 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
             for chunk in _chunks(answer):
                 yield {"event": "answer_token", "data": {"text": chunk}}
         comp_ms = round((time.perf_counter() - t_comp) * 1000, 1)
-        grounded = not find_violations(answer, allowed_numbers(results_payload(ordered), question))
+        tool_payload = results_payload(ordered)
+        # numbers must come from the tools AND, for LLM-written answers, keep the role the tools gave them
+        grounded = not find_violations(answer, allowed_numbers(tool_payload, question)) and (
+            comp.composer != "llm" or not semantic_issues(answer, tool_payload, question)
+        )
         total_ms = round((time.perf_counter() - t_start) * 1000, 1)
         finish("done", answer=answer, composer_used=comp.composer, composer_ms=comp_ms)
         yield {
@@ -189,6 +245,9 @@ def run_turn(session_id: str, question: str) -> Iterator[Event]:
                 "detail": type(exc).__name__,
             },
         }
+    except GeneratorExit:  # the consumer closed an abandoned stream
+        finish_cancelled()
+        raise
 
 
 def _chunks(text: str, size: int = 6) -> Iterator[str]:

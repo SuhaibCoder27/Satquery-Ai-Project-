@@ -41,6 +41,21 @@ def make_tiles(width: int, height: int, tile: int = 1024, overlap: float = 0.2) 
     ]
 
 
+def partition_tiles(width: int, height: int, tile: int = 1024) -> list[Tile]:
+    """Non-overlapping windows that cover every pixel exactly once (edge tiles are smaller).
+
+    Use this whenever per-tile results are SUMMED (pixel counts, areas, histograms). ``make_tiles`` aligns the last tile
+    to the far edge, so even with ``overlap=0`` it overlaps its neighbour and would count that strip twice.
+    """
+    if tile <= 0:
+        raise ValueError("tile must be > 0")
+    return [
+        Tile(x, y, min(tile, width - x), min(tile, height - y))
+        for y in range(0, height, tile)
+        for x in range(0, width, tile)
+    ]
+
+
 # ---------------------------------------------------------------------------
 # oriented boxes
 # ---------------------------------------------------------------------------

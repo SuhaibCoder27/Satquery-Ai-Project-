@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from app.composer.numcheck import allowed_numbers, find_violations, find_violations_streaming
+from app.composer.semantics import complete_prefix, facts_from, semantic_issues
 from app.composer.template import compose_template, results_payload
 from app.config import get_settings
 from app.core.logging import get_logger
@@ -25,7 +26,12 @@ TOOL RESULTS (JSON) produced by specialist tools. Rules:
 3. If a tool has status "error", say briefly that it could not run and why (copy its error message), and do not guess its result.
 4. Mention important limitations (e.g. pretrained model, coarse resolution, not georeferenced).
 5. Be concise: at most 5 sentences, plain text, no lists, no headings. Do not number items.
-6. Answer the question directly first, then give supporting details."""
+6. Answer the question directly first, then give supporting details.
+7. Keep the MEANING of each number. A value named avg_*, mean or median is an AVERAGE: say "average" and never "at least",
+   "or higher", "above" or "minimum" about it. A value named *_threshold is a cut-off setting, not a measured result.
+   Counts are exact: never write "at least", "about" or "more than" before a count. min and max values are the lowest and
+   highest measured values. Percent values are percentages, hectares values are areas. When unsure how to phrase a number,
+   copy the wording of the tool's own summary."""
 
 
 @dataclass
@@ -81,6 +87,7 @@ def compose_stream(
         return
 
     allowed = allowed_numbers(payload, question)
+    facts = facts_from(payload) + facts_from(question)
     text = ""
     try:
         for tok in chat_stream(_messages(question, payload)):
@@ -91,6 +98,13 @@ def compose_stream(
                 )
                 yield from fallback("LLM wrote a number that no tool produced", bool(text))
                 return
+            # meaning check on finished sentences only (the words after a number decide what it claims)
+            if issues := semantic_issues(complete_prefix(text), payload, question, facts):
+                log.warning(
+                    "composer changed the meaning of a number; using template", extra={"issue": issues[0]}
+                )
+                yield from fallback(f"LLM changed the meaning of a number: {issues[0]}", bool(text))
+                return
             yield "token", tok
     except LLMUnavailable as exc:
         yield from fallback(f"Ollama call failed: {exc}", bool(text))
@@ -99,6 +113,9 @@ def compose_stream(
     bad = find_violations(text, allowed)
     if bad or not text:
         yield from fallback("LLM output failed verification" if bad else "LLM returned an empty answer", True)
+        return
+    if issues := semantic_issues(text, payload, question, facts):
+        yield from fallback(f"LLM changed the meaning of a number: {issues[0]}", True)
         return
     footer = _sources_footer(outcomes)
     if footer:

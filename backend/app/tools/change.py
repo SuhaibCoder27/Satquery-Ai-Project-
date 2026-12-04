@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from rasterio.crs import CRS
 
 from app.core.device import torch_device
 from app.core.model_manager import LoadedModel, ModelSpec, get_model_manager
@@ -28,7 +29,7 @@ from app.geo.analysis import (
 )
 from app.geo.loader import ImageInfo, read_bands, read_rgb
 from app.geo.render import class_map_rgba
-from app.geo.tiling import make_tiles
+from app.geo.tiling import make_tiles, partition_tiles
 from app.geo.transform import pixels_to_hectares
 from app.tools._common import load_info, models_path, num
 from app.tools.base import LegendItem, Tool, ToolError, ToolResult
@@ -148,7 +149,7 @@ class ChangeTool(Tool):
                 if threshold is not None
                 else self._auto_rgb_threshold(after, before, stats_a, stats_b)
             )
-            for t in make_tiles(W, H, 1024, 0.0):
+            for t in partition_tiles(W, H, 1024):
                 ra = (read_rgb(after, t.window).astype(np.float32) - stats_a[0]) / stats_a[1]
                 rb = (
                     self._read_before_rgb(before, after, t.window).astype(np.float32) - stats_b[0]
@@ -164,7 +165,7 @@ class ChangeTool(Tool):
             ba, bb = require_index_bands(before, index)
             thr = float(threshold) if threshold is not None else 0.2
             tgt = INDEX_DEFAULT_THRESHOLD[index]
-            for t in make_tiles(W, H, 1024, 0.0):
+            for t in partition_tiles(W, H, 1024):
                 a_after = read_bands(after, [ia, ib], window=t.window)
                 a_before = read_aligned(before, after, [ba, bb], t.window)
                 d_after = normalized_difference(a_after[0], a_after[1])
@@ -186,6 +187,7 @@ class ChangeTool(Tool):
             raise ToolError("No overlapping valid pixels between the two images.")
 
         metrics = self._metrics(after, cmap_, n_valid, index, thr)
+        metrics.update(self._provenance(before, after, n_valid, limits))
         if index in INDEX_DEFS:
             ha_pre, ha_post = pixels_to_hectares(after, pre_target), pixels_to_hectares(after, post_target)
             metrics.update(
@@ -243,6 +245,7 @@ class ChangeTool(Tool):
                 )
                 cmap_[t.y : t.y + t.h, t.x : t.x + t.w] = np.where(prob > 0.5, 3, 0)
         metrics = self._metrics(after, cmap_, H * W, "model", 0.5)
+        metrics.update(self._provenance(before, after, H * W, limits))
         metrics["method"] = "Siamese U-Net"
         ov = overlays.save_png(
             class_map_rgba(cmap_, _COLORS, 180), "change", "Change map (Siamese U-Net)",
@@ -258,6 +261,44 @@ class ChangeTool(Tool):
         )  # fmt: skip
 
     # -- shared -------------------------------------------------------------------
+    @staticmethod
+    def _provenance(before: ImageInfo, after: ImageInfo, n_valid: int, limits: list[str]) -> dict[str, Any]:
+        """Inputs, coverage and area basis of a comparison (additive fields; every value is measured or copied)."""
+        total = after.width * after.height
+        geographic = False
+        if after.crs:
+            try:
+                geographic = bool(CRS.from_string(after.crs).is_geographic)
+            except Exception:  # an unparseable CRS string is reported as unknown, not guessed
+                geographic = False
+        if after.pixel_area_m2 is None:
+            area_basis = "not georeferenced: no area available"
+        elif geographic:
+            area_basis = "approximate: degrees converted to metres at the scene centre latitude"
+            limits.append(
+                "Areas are approximate: the image uses geographic coordinates (degrees), converted to metres."
+            )
+        else:
+            area_basis = "pixel count times pixel area from the projected geotransform"
+        limits.append(
+            "This is observed spectral change between two images, not a confirmed real-world event; "
+            "clouds, shadows, season and illumination can also change pixel values."
+        )
+        live_b, live_a = before.extra.get("live") or {}, after.extra.get("live") or {}
+        return {
+            "total_pixels": total,
+            "valid_coverage_percent": num(100.0 * n_valid / total) if total else None,
+            "excluded_pixels": total - n_valid,
+            "crs": after.crs,
+            "pixel_size_m": num(after.pixel_size_m),
+            "bounds_wgs84": [round(v, 6) for v in after.bounds_wgs84] if after.bounds_wgs84 else None,
+            "area_basis": area_basis,
+            "before_image": before.filename,
+            "after_image": after.filename,
+            "before_date": live_b.get("date"),
+            "after_date": live_a.get("date"),
+        }
+
     @staticmethod
     def _metrics(info: ImageInfo, cmap_: np.ndarray, n_valid: int, index: str, thr: float) -> dict[str, Any]:
         inc, dec, chg = (int((cmap_ == k).sum()) for k in (1, 2, 3))

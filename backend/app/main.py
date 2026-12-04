@@ -15,7 +15,7 @@ from app.config import get_settings
 from app.core.device import resolved_profile
 from app.core.errors import install_error_handlers
 from app.core.logging import get_logger, setup_logging
-from app.db.session import init_db
+from app.db.session import abandon_stale_turns, init_db
 
 log = get_logger("main")
 
@@ -25,6 +25,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     setup_logging(settings.log_level, settings.log_json)
     init_db()
+    if stale := abandon_stale_turns():
+        log.warning("closed turns left running by an earlier run", extra={"turns": stale})
     from app.core.model_manager import get_model_manager
     from app.tools.base import get_registry
 
@@ -78,9 +80,20 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router)
 
-    from app.api import chat, evaluation, images, live, models_api, overlays, reports, samples, sessions
+    from app.api import (
+        change,
+        chat,
+        evaluation,
+        images,
+        live,
+        models_api,
+        overlays,
+        reports,
+        samples,
+        sessions,
+    )
 
-    for r in (images, chat, sessions, overlays, models_api, samples, reports, evaluation, live):
+    for r in (images, chat, sessions, overlays, models_api, samples, reports, evaluation, live, change):
         app.include_router(r.router, prefix="/api")
 
     return app

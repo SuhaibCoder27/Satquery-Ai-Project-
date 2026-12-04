@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import statistics
+import threading
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from app.tools.vocab import DOTA_CLASSES, class_color, classes_mentioned, normal
 
 MODEL_KEY = "yolo_obb"
 FINETUNED_REL = ("yolo11_obb_dota", "best.pt")
+_PREDICT_LOCK = threading.Lock()
 
 
 def _probe() -> tuple[bool, str]:
@@ -101,10 +103,13 @@ class DetectTool(Tool):
         per_tile: list[tuple[Any, list[Detection]]] = []
         for t in tiles:
             rgb = read_rgb(info, t.window)
-            res = lm.obj.predict(
-                np.ascontiguousarray(rgb[:, :, ::-1]),  # ultralytics expects BGR arrays
-                imgsz=s.detect_slice, conf=conf, device=lm.device, verbose=False,
-            )[0]  # fmt: skip
+            # One YOLO object serves every request, and its predictor keeps per-call state: calls are serialised.
+            # Held per tile (not per job) so a timed-out job still reaches its next cancellation check promptly.
+            with _PREDICT_LOCK:
+                res = lm.obj.predict(
+                    np.ascontiguousarray(rgb[:, :, ::-1]),  # ultralytics expects BGR arrays
+                    imgsz=s.detect_slice, conf=conf, device=lm.device, verbose=False,
+                )[0]  # fmt: skip
             dets: list[Detection] = []
             if res.obb is not None and len(res.obb):
                 xywhr = res.obb.xywhr.cpu().numpy()

@@ -46,6 +46,28 @@ def init_db() -> None:
     upgrade(get_engine())
 
 
+def abandon_stale_turns() -> int:
+    """Close turns (and tool runs) still marked "running" by a server that stopped; returns how many turns.
+
+    Called once at start-up, when no analysis can possibly be running. Finished turns are never touched.
+    """
+    from sqlmodel import select
+
+    from app.db.models import ToolRun, Turn
+
+    note = "Interrupted: the server stopped or the connection was lost before this analysis finished."
+    with Session(get_engine(), expire_on_commit=False) as s:
+        turns = s.exec(select(Turn).where(Turn.status == "running")).all()
+        for t in turns:
+            t.status, t.error = "error", note
+            s.add(t)
+        for r in s.exec(select(ToolRun).where(ToolRun.status == "running")).all():
+            r.status, r.error = "error", note
+            s.add(r)
+        s.commit()
+    return len(turns)
+
+
 @contextmanager
 def session_scope() -> Iterator[Session]:
     with Session(get_engine(), expire_on_commit=False) as s:

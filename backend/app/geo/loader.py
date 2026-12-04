@@ -27,6 +27,9 @@ log = get_logger("loader")
 Image.MAX_IMAGE_PIXELS = None
 
 PIL_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
+# Pillow picks a decoder from the file CONTENT, not its name, so a GIF / TIFF / XBM renamed "x.png" would reach those
+# plugins (most Pillow advisories live there). User files are opened with this allow-list only.
+PIL_FORMATS = ("PNG", "JPEG", "BMP", "WEBP")
 TIFF_EXTS = {".tif", ".tiff"}
 SUPPORTED_EXTS = PIL_EXTS | TIFF_EXTS
 
@@ -129,7 +132,7 @@ def inspect_image(path: str | Path, filename: str | None = None) -> ImageInfo:
 
 
 def _inspect_pil(p: Path, name: str) -> ImageInfo:
-    with Image.open(p) as im:
+    with Image.open(p, formats=PIL_FORMATS) as im:
         w, h = im.size
         mode = im.mode
     if mode in ("L", "P", "1"):
@@ -213,7 +216,7 @@ def _decode_pil(info: ImageInfo) -> np.ndarray:
         hit = _pil_cache.get(key)
     if hit is not None:
         return hit
-    with Image.open(info.path) as raw:
+    with Image.open(info.path, formats=PIL_FORMATS) as raw:
         im: Image.Image = raw
         if info.band_count == 1 and raw.mode == "P":
             im = raw.convert("L")

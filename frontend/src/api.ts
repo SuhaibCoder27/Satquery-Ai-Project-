@@ -3,6 +3,9 @@ import type { FeatureCollection } from "geojson";
 import { SseBuffer } from "./lib/sse";
 import type {
   BBox,
+  ChangeIndex,
+  CompareBody,
+  CompatReport,
   EvalResults,
   ImageInfo,
   LiveCompare,
@@ -63,6 +66,11 @@ export const api = {
     fd.append("file", file);
     return request<ImageInfo>("/api/images", { method: "POST", body: fd });
   },
+  images: () => request<ImageInfo[]>("/api/images"),
+  changeCompat: (before: string, after: string, index: ChangeIndex = "auto") =>
+    request<CompatReport>(
+      `/api/change/compatibility?${new URLSearchParams({ before_image_id: before, after_image_id: after, index })}`,
+    ),
   samples: () => request<SampleSlot[]>("/api/samples"),
   openSample: (id: string) => request<SampleOpen>(`/api/samples/${id}/open`, { method: "POST" }),
   sessions: () => request<SessionSummary[]>("/api/sessions"),
@@ -110,11 +118,11 @@ export interface ChatBody {
   before_image_id?: string;
 }
 
-/** POST /api/chat and call ``onEvent`` for every server-sent event. Resolves when the stream ends. */
-export async function streamChat(body: ChatBody, onEvent: (e: SseEvent) => void, signal?: AbortSignal): Promise<void> {
+/** POST ``body`` to an SSE endpoint and call ``onEvent`` for every event. Resolves when the stream ends. */
+async function streamSse(url: string, body: unknown, onEvent: (e: SseEvent) => void, signal?: AbortSignal): Promise<void> {
   let r: Response;
   try {
-    r = await fetch("/api/chat", {
+    r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify(body),
@@ -138,3 +146,11 @@ export async function streamChat(body: ChatBody, onEvent: (e: SseEvent) => void,
     if ((e as Error).name !== "AbortError") throw e;
   }
 }
+
+/** POST /api/chat (one question). */
+export const streamChat = (body: ChatBody, onEvent: (e: SseEvent) => void, signal?: AbortSignal): Promise<void> =>
+  streamSse("/api/chat", body, onEvent, signal);
+
+/** POST /api/change/compare (two images, fixed plan, same events as chat). */
+export const streamCompare = (body: CompareBody, onEvent: (e: SseEvent) => void, signal?: AbortSignal): Promise<void> =>
+  streamSse("/api/change/compare", body, onEvent, signal);
